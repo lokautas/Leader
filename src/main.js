@@ -1,4 +1,4 @@
-import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp}from './story.js';
+import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp}from './story.js?v=012';
 const KEY='valdoria-alpha-0.1-save';const $=id=>document.getElementById(id);
 const fresh=()=>({stats:{...INITIAL_STATS},month:0,yearsWon:0,electionsHeld:[],card:'opening',lastEvent:null,seen:[],flags:[],choicesMade:0,briefing:false,phase:'choice',lastResult:'',lastEffects:{},ending:null});
 function load(){try{const data=JSON.parse(localStorage.getItem(KEY));if(data&&data.stats&&BY_ID[data.card]&&Number.isInteger(data.month))return {...fresh(),...data,stats:{...INITIAL_STATS,...data.stats}}}catch{}return fresh()}
