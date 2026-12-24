@@ -41,7 +41,7 @@ export const BY_ID=Object.fromEntries(EVENTS.map(e=>[e.id,e]));
 export function clamp(value){return Math.max(0,Math.min(100,value))}
 export function eligible(event,flags){return !event.requires||flags.includes(event.requires)}
 export function chooseNext(state){
- if(state.month>=48 && state.month%48===0 && state.lastEvent!=='election')return 'election';
+ if(state.month>=48 && state.month%48===0 && !state.electionsHeld?.includes(state.month))return 'election';
  const candidates=EVENTS.filter(e=>!['opening','treasury','first-days','election'].includes(e.id)&&eligible(e,state.flags));
  const unseen=candidates.filter(e=>!state.seen.includes(e.id));
  const pool=unseen.length?unseen:candidates;
