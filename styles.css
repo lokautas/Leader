@@ -81,3 +81,10 @@ body,html{background:#090909}
 .legacy{margin:14px 0;padding:12px 0 4px;border-block:1px solid #555;text-align:left}
 .legacy h3{margin:0 0 9px;font:normal 21px Georgia,serif;color:#f2eee5}
 .legacy p,.card .legacy p{margin:7px 0;font:14px/1.45 Georgia,serif;color:#dedbd5}
+.archive-nav{display:flex;gap:4px;margin:12px 0 16px}
+.archive-tab,.archive-item{background:transparent;color:#eee;border:0;cursor:pointer;min-height:44px;font:inherit}
+.archive-tab{flex:1;font-size:13px;border-bottom:1px solid #555}
+.archive-tab[aria-pressed=true]{background:#e8e5de;color:#141414}
+.archive-item{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;gap:8px;font-size:14px;padding:8px 0;border-bottom:1px solid #383838}
+.archive-item small{font:10px monospace;letter-spacing:.06em;color:#c5bdac}
+.archive-item:disabled{opacity:.62;cursor:default}

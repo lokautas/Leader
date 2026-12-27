@@ -163,40 +163,71 @@ function action(label,fn,cls='choice'){
   const b=node('button',cls,label);
   b.type='button'; b.onclick=fn; return b;
 }
-function archive(index){
-  const box=$('records');
-  const close=()=>box.close();
-  box.replaceChildren(node('div','kicker','REPUBLIC OF VALDORIA'),node('h2','','National Archive'));
-  if(Number.isInteger(index)&&index>=0&&index<paperCount()){
-    const [title,note,keep,correct]=papers[index];
-    const file=original=>{
-      state.filings[index]=original; save(); close(); render();
-      if(ready()&&!state.ending) archive();
-    };
-    const options=[action(keep,()=>file(true)),action(correct,()=>file(false))];
-    if([1,3,4,6,8].includes(index))options.reverse();
-    const status=state.filings[index];
-    box.append(node('h3','',title),node('p','',note),
-      node('small','',status===undefined?'PENDING REVIEW':status?'ORIGINAL ON FILE':'AMENDED COPY ON FILE'),
-      ...options,action('All records',()=>archive(),'quiet'));
-  }else{
-    if(ready())box.append(action('Resume transmission',()=>{close();transmit()}));
-    if(state.verdict)box.append(action('Final transcript',()=>{close();transmit()}));
-    const total=state.history.length+1;
-    for(let i=total-1;i>=0;i--){
-      const entry=state.history[i];
-      const year=2147+Math.floor((entry?entry.start:state.termStart)/12);
-      const label=year+' · Presidency '+(i+1);
-      const row=node('section','record');
-      row.append(node('strong','',label),node('p','',entry?.ending||state.ending||'In office'));
-      appendLegacy(row,entry?entry.legacy:state.ending?legacy(state,BY_ID):null);
-      if(i<paperCount())row.append(action(papers[i][0]+'  ›',()=>archive(i),'record-link'));
-      box.append(row);
-    }
+function endingId(end){
+  return !end?0:end.startsWith('Assassination')?8:end.startsWith('Impeachment')?9:end.startsWith('Peaceful retirement')?10:end.includes('coup')?1:end.includes('economy')?2:
+    end.includes('Environmental')?3:end.includes('uprising')?4:end.includes('confidence')?5:6;
+}
+const secretNames={preserve:'The Next Rehearsal',release:'The First Morning'};
+function archive(index='endings'){
+ const box=$('records'),close=()=>box.close();
+ const tab=Number.isInteger(index)?'clues':index;
+ box.replaceChildren(node('div','kicker','REPUBLIC OF VALDORIA'),node('h2','','National Archive'));
+ const nav=node('div','archive-nav');
+ for(const [key,label] of [['endings','Endings'],['clues','Clues'],['history','History']]){
+  const button=action(label,()=>archive(key),'archive-tab');
+  button.setAttribute('aria-pressed',String(tab===key));nav.append(button);
+ }
+ box.append(nav);
+ const completed=state.history.map(h=>h.ending);
+ if(state.ending)completed.push(state.ending);
+ const found=new Set(completed.map(endingId));
+ const originals=papers.filter((_,i)=>state.filings[i]===true).length;
+ if(ready())box.append(action('Listen to the transmission',()=>{close();transmit()}));
+ if(state.verdict)box.append(action('Final transcript',()=>{close();transmit()}));
+ if(Number.isInteger(index)&&index>=0&&index<paperCount()){
+  const [title,note,a,b]=papers[index];
+  const file=original=>{
+   state.filings[index]=original;save();render();archive('clues');
+  };
+  const keepFirst=![1,3,4,6,8].includes(index);
+  const status=state.filings[index];
+  box.append(node('h3','',title),node('p','',note),node('small','',status===undefined?'PENDING REVIEW':status?'ORIGINAL ON FILE':'AMENDED COPY ON FILE'));
+  if(!state.verdict)box.append(action(a,()=>file(keepFirst)),action(b,()=>file(!keepFirst)));
+  box.append(action('All clues',()=>archive('clues'),'quiet'));
+ }else if(tab==='clues'){
+  box.append(node('h3','',originals+' / 10 originals'),node('p','',Math.min(10,completed.length)+' of 10 presidencies completed. Each oath unlocks a record. Preserve the evidence. You can revisit amended copies.'));
+  papers.forEach(([title],i)=>{
+   const open=i<paperCount();
+   const status=!open?'LOCKED':state.filings[i]===true?'ORIGINAL':state.filings[i]===false?'AMENDED':'REVIEW';
+   const row=action('',()=>archive(i),'archive-item');
+   row.disabled=!open;
+   row.append(node('span','',String(i+1).padStart(2,'0')+'  '+(open?title:'Sealed record')),node('small','',status));
+   box.append(row);
+  });
+ }else if(tab==='history'){
+  for(let i=state.history.length;i>=0;i--){
+   const entry=state.history[i];
+   const year=2147+Math.floor((entry?entry.start:state.termStart)/12);
+   const row=node('section','record');
+   row.append(node('strong','',year+' · Presidency '+(i+1)),node('p','',entry?.ending||state.ending||'In office'));
+   appendLegacy(row,entry?entry.legacy:state.ending?legacy(state,BY_ID):null);
+   box.append(row);
   }
-  box.append(action('CLOSE',close,'choice primary'));
-  if(!box.open)box.showModal();
-  box.scrollTop=0;
+ }else{
+  box.append(node('h3','',found.size+' / 9 endings discovered'));
+  for(const id of [1,2,3,4,5,6,8,9,10]){
+   const count=completed.filter(e=>endingId(e)===id).length;
+   const row=node('div','archive-item');
+   row.append(node('span','',count?scenes[id][0]:'Undiscovered'),node('small','',count?'× '+count:'LOCKED'));
+   box.append(row);
+  }
+  box.append(node('h3','',state.verdict?'The Nineteenth Chair':'Classified transmission'),
+   node('p','',secretNames[state.verdict]||'Two possible outcomes. One decision per timeline.'),
+   action('Inspect clues · '+originals+' / 10',()=>archive('clues'),'record-link'));
+ }
+ box.append(action('CLOSE',close,'choice primary'));
+ if(!box.open)box.showModal();
+ box.scrollTop=0;
 }
 function transmit(){
   state.transmission=true;save();render();
@@ -235,8 +266,7 @@ function margin(card){
 }
 function renderMoment(scene){
   const end=state.ending;
-  const id=!end?0:end.startsWith('Assassination')?8:end.startsWith('Impeachment')?9:end.startsWith('Peaceful retirement')?10:end.includes('coup')?1:end.includes('economy')?2:
-    end.includes('Environmental')?3:end.includes('uprising')?4:end.includes('confidence')?5:6;
+  const id=endingId(end);
   const [title,body]=scenes[id];
   const art=node('img','moment');
   art.src=new URL('../assets/scene-'+id+'-080.webp',import.meta.url).href;
