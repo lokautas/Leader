@@ -6,27 +6,30 @@ let state=load();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
 function node(tag,cls,text){const element=document.createElement(tag);if(cls)element.className=cls;if(text!==undefined)element.textContent=text;return element}
 const metricIcons={"economy":"<path d=\"M12 2v20M18 6H9a4 4 0 0 0 0 8h6a4 4 0 0 1 0 8H6\" transform=\"translate(0 -2)\"/>","environment":"<path d=\"M20 4C8 3 3 9 6 16s15 4 14-12ZM4 21l11-11\"/>","military":"<path d=\"M10 1h1v3h-3V3h2z M10 4h1v8q3-1 5-4l2 2q-3 4-7 5v1l3 1-1 2-3-1-1 2 2 4H6l2-6-2-2 1-8 2-2z\" fill=\"currentColor\" stroke=\"none\"/>","stability":"<path d=\"M3 8l9-5 9 5H3Zm2 3v7m5-7v7m4-7v7m5-7v7M3 21h18\"/>","popularity":"<circle cx=\"12\" cy=\"7\" r=\"3\"/><path d=\"M5 21v-3a7 7 0 0 1 14 0v3M3 13a3 3 0 0 1 3-3m15 3a3 3 0 0 0-3-3\"/>"};
-function renderStats(){const el=$('status');for(const [key,label] of Object.entries(METRICS)){const value=state.stats[key];let line=el.querySelector('[data-meter="'+key+'"]');if(!line){line=node('div','metric');line.dataset.meter=key;line.title=label;line.setAttribute('aria-label',label);line.setAttribute('role','img');const svg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+metricIcons[key]+'</svg>';line.innerHTML='<span class="meter-base">'+svg+'</span><span class="meter-active">'+svg+'</span>';el.append(line)}const active=line.querySelector('.meter-active');active.style.clipPath='inset('+(100-value)+'% 0 0 0)';active.style.color=value<35?'#c16f62':'#90b49c';}}
+function renderStats(){const el=$('status');for(const [key,label] of Object.entries(METRICS)){const value=state.stats[key];let line=el.querySelector('[data-meter="'+key+'"]');if(!line){line=node('div','metric');line.dataset.meter=key;line.title=label;line.setAttribute('aria-label',label);line.setAttribute('role','img');const svg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+metricIcons[key]+'</svg>';line.innerHTML='<span class="meter-base">'+svg+'</span><span class="meter-active">'+svg+'</span>';el.append(line)}const active=line.querySelector('.meter-active');active.style.clipPath='inset('+(100-value)+'% 0 0 0)';active.style.color=value<35?'#c16f62':'#f8f6f1';}}
 const castDesigns=[["Elena Voss",0,0,0,"glasses"],["Viktor Ruden",1,1,1,"medals"],["Mara Solen",2,2,2,"scarf"],["Nadia Karel",3,3,3,"coat"],["Tomas Vale",4,4,4,"vest"],["Ada Sern",5,5,5,"work"],["Ilan Rey",6,6,6,"bow"],["Sofia Meren",7,7,7,"medical"],["Livia Orne",8,8,8,"round"],["Daria Quill",9,9,9,"brooch"],["Anton Brel",10,10,10,"double"],["Elen Rook",11,11,11,"rescue"],["Celia Dorn",12,12,12,"pearls"],["Jonas Fen",13,13,13,"engineer"],["Niko Varn",14,14,14,"overcoat"],["Soren Bell",15,15,15,"police"],["Rhea Moss",16,16,16,"collar"],["Mira Kel",17,17,17,"sash"]];
 const haircuts=['M-52 30V-35Q-52-78 0-78Q52-78 52-35V30L36 24V-28L-35-18V30Z','M-49-35Q-42-70 0-70Q42-70 49-35L35-45H-35Z','M-50-15Q-75-65-20-79Q20-100 55-48L35-25 5-55-30-35Z','M-56 45L-65-30Q-55-85 0-72Q45-90 61-28L57 48 35 33 28-38-8-19-38-42-39 45Z','M-50-25Q-65-65-5-65L43-50 50-25 15-42-25-32Z','M-50-30L-42-67 22-80 52-47 30-33-25-48Z','M-50-20Q-55-78 5-75L48-50 40-28 5-55-25-30Z','M-52-20Q-65-70 0-77Q55-75 53-20L38-35-38-35Z M35-55Q85-55 68-8L48 20Z','M-52 20Q-72-75 0-75Q68-75 52 20L38 0 25-45-25-45-38 0Z','M-53-15Q-60-80 0-82Q60-80 53-15L25-45-30-20Z M40-55L70-70 65-25Z','M-50-10L-50-42-34-50-30-15Z M50-10V-42L34-50 30-15Z','M-53-25L-48-65 0-72 48-65 53-25 30-40H-30Z','M-52 10Q-65-70 0-70Q65-70 52 10L32-15 10-48-30-25Z M-20-68Q0-110 20-68Z','M-50-20L-48-55-20-72 10-63 35-73 50-20 20-40-20-35Z','M-50-15L-47-45-30-53-27-20Z M50-15L47-45 30-53 27-20Z','M-58-30L-45-68 0-79 45-68 58-30 35-20H-35Z','M-50 12Q-65-68 0-73Q65-68 50 12L30-15 20-48-35-22Z','M-52 35Q-65-72 0-78Q60-72 52 35L32 25 35-35-10-50-35-20-32 25Z'];
 function castDetails(p){const k=p?.[4];const shapes={glasses:'<path d="M-40-9h31v16h-31z M9-9h31v16H9z M-9-3H9" fill="none" stroke="#111"/>',medals:'<path d="M-42 115h25m-25 9h25" stroke="#ddd" stroke-width="5"/>',scarf:'<path d="M-28 70L28 70 15 130-12 105Z" fill="#999"/>',coat:'<path d="M-65 76L-30 125-55 160M65 76L30 125 55 160" fill="none" stroke="#aaa"/>',vest:'<path d="M-65 80L-35 170H35L65 80" fill="#777"/>',work:'<path d="M-70 100h35v30h-35z M35 100h35v30H35z" fill="#888"/>',bow:'<path d="M-24 99L0 108 24 99V120L0 111-24 120Z" fill="#222"/>',medical:'<path d="M-75 80L-45 170H45L75 80" fill="#ccc"/><path d="M40 110v22m-11-11h22" stroke="#333" stroke-width="5"/>',round:'<circle cx="-23" cy="0" r="17" fill="none"/><circle cx="23" cy="0" r="17" fill="none"/><path d="M-6 0H6"/>',brooch:'<circle cx="42" cy="104" r="8" fill="#ddd"/>',double:'<path d="M-20 120v55m40-55v55" stroke="#aaa" stroke-dasharray="4 13" stroke-width="6"/>',rescue:'<path d="M-85 100h170M-90 150h180" stroke="#ccc" stroke-width="9"/>',pearls:'<path d="M-24 76Q0 110 24 76" stroke="#eee" stroke-width="5" stroke-dasharray="2 5" fill="none"/>',engineer:'<path d="M-70 105h40v25h-40z" fill="#777"/><path d="M-58 100v20" stroke="#eee"/>',overcoat:'<path d="M-65 76L-20 105-45 180M65 76L20 105 45 180" fill="none" stroke="#999" stroke-width="6"/>',police:'<path d="M45 105l12 7-4 15-8 5-8-5-4-15Z" fill="#ddd"/>',collar:'<path d="M-35 75L0 95 35 75" stroke="#ddd" stroke-width="10" fill="none"/>',sash:'<path d="M-70 80L55 180" stroke="#aaa" stroke-width="17"/>'};return shapes[k]||''}
 function portrait(event){
   const el=node('div','portrait illustrated');
-  if(event.speaker==='General Viktor Ruden'){
+  const profile=castDesigns.find(([name])=>event.speaker.endsWith(name));
+  if(profile){
     const art=new Image();
     art.alt='';
+    art.fetchPriority='high';
     art.addEventListener('error',()=>{
-      el.classList.remove('ruden');
+      el.classList.remove('photo');
       art.replaceWith(drawSpeaker(event));
     },{once:true});
-    art.src=new URL('../assets/ruden.webp',import.meta.url).href;
-    el.classList.add('ruden');
+    const surname=profile[0].split(' ').pop().toLowerCase();
+    art.src=new URL('../assets/'+surname+'-070.webp',import.meta.url).href;
+    el.classList.add('photo');
     el.append(art);
   }else{
     el.append(drawSpeaker(event));
   }
   const caption=node('div','portrait-caption');
-  caption.append(node('strong','',event.speaker),node('span','',event.role));
+  caption.append(node('strong','',profile?.[0] || event.speaker),node('span','',event.role));
   el.append(caption);
   return el;
 }
@@ -52,3 +55,4 @@ function reset(){state=fresh();save();render()}
 $('restart').addEventListener('click',()=>{$('modal-content').replaceChildren(node('h2','','New Valdoria?'),node('p','','Starting over will erase the entire national history.'));$('close-modal').textContent='CANCEL';$('modal').showModal();$('close-modal').onclick=()=>{$('modal').close();$('close-modal').textContent='CONTINUE'};const yes=node('button','choice','START OVER');yes.addEventListener('click',()=>{$('modal').close();reset()});$('modal-content').append(yes)});
 $('help').addEventListener('click',()=>{$('modal-content').replaceChildren(node('h2','','How to Play'),node('p','','Your goal is simple: remain in power as long as possible. Each card brings a political decision. Your choices change the five national indicators and may lead to future crises.'),node('p','','An optional Intelligence Briefing reveals the immediate numerical effects of every option. The advertisement is simulated; no real ad plays. Long-term consequences remain hidden.'),node('p','','If an indicator collapses, your presidency may end. Elections arrive every four years. Progress saves automatically in this browser.'));$('close-modal').textContent='CONTINUE';$('close-modal').onclick=()=>{$('modal').close()};$('modal').showModal()});
 render();
+
