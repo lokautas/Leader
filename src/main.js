@@ -1,4 +1,4 @@
-import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0120';
+import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0121';
 const KEY='valdoria-alpha-0.1-save';const $=id=>document.getElementById(id);
 const fresh=()=>({inauguration:true,stats:{...INITIAL_STATS},month:0,termStart:0,history:[],filings:{},verdict:null,transmission:false,yearsWon:0,electionsHeld:[],card:'opening',lastEvent:null,seen:[],flags:[],choicesMade:0,briefing:false,phase:'choice',lastResult:'',lastEffects:{},ending:null});
 function load(){try{const data=JSON.parse(localStorage.getItem(KEY));if(data&&data.stats&&BY_ID[data.card]&&Number.isInteger(data.month)){
@@ -166,7 +166,7 @@ function renderMoment(scene){
     node('h2','',title),node('p','',body));
   if(end)card.append(node('div','duration','TIME IN OFFICE · '+duration.join(', ')));
   const button=node('button','choice primary',end?'BEGIN A NEW PRESIDENCY':'TAKE THE OATH');
-  button.onclick=end?succeed:()=>{state.inauguration=false;save();render()};
+  button.onclick=end?succeed:()=>{state.inauguration=false;beginPresidency();save();render()};
   if(end&&ready()){
     button.textContent='LISTEN';
     button.onclick=transmit;
@@ -260,7 +260,7 @@ if(['scandal','journalist'].includes(event.id)&&index===2&&!state.seen.includes(
   const h=residence();h.hearing=h.turn+3;
 }
 if(choice.finale)state.ending=choice.finale+' · '+(2147+Math.floor(state.month/12));
-state.lastEffects=choice.effects;state.lastResult=choice.result||'Your decision has been recorded.';state.lastEvent=event.id;state.nextOverride=choice.next||(event.id==='succession'?'first-days':null);state.phase='result';state.briefing=false;
+state.lastEffects=choice.effects;state.lastResult=choice.result||'Your decision has been recorded.';state.lastEvent=event.id;state.nextOverride=choice.next==='first-days'?null:(choice.next||null);state.phase='result';state.briefing=false;
 if(choice.election){state.electionsHeld=[...new Set([...(state.electionsHeld||[]),state.month])];if(state.stats.popularity<49||state.stats.stability<33){state.ending='You lost the general election after '+(state.month-state.termStart)+' months in office. The voters chose a different future.'}else{state.yearsWon++;state.lastResult='You win another mandate. The country has chosen to trust you again.';state.stats.popularity=clamp(state.stats.popularity-8)}}
 if(!state.ending){if(!event.privateVisit&&checkPowerImbalance(state))state.ending='Senior officers seized control in a military coup amid national crisis.';else if(state.stats.military<=5)state.ending='A coalition of senior officers seized control in a military coup after '+(state.month-state.termStart)+' months in office.';else if(state.stats.economy<=5)state.ending='The economy collapsed. Mass demonstrations brought down your government after '+(state.month-state.termStart)+' months.';else if(state.stats.environment<=5)state.ending='Environmental catastrophe made Valdoria increasingly uninhabitable. Your government could not survive the crisis.';else if(state.stats.stability<=5)state.ending='A nationwide uprising forced your government to resign after '+(state.month-state.termStart)+' months.';else if(state.stats.popularity<=5)state.ending='Public support evaporated and your coalition withdrew its confidence after '+(state.month-state.termStart)+' months.'}
 if(state.ending){save();render()}else advance()}
@@ -279,6 +279,16 @@ if(elapsed>=48*(state.yearsWon+1)&&prior!=='election'){
 }
 if(policy)scheduleVisit();
 save();render()}
+function beginPresidency(){
+ state.flags=[];state.pending=[];state.choicesMade=0;state.seen=[];state.nextOverride=null;state.afterElection=null;state.house=null;
+ const blocked=new Set(['opening','succession','election','church-mediation','church-review']);
+ const pool=Object.values(BY_ID).filter(e=>!e.privateVisit&&!e.requires&&!blocked.has(e.id)&&e.id!==state.previousOpening);
+ const policy=pool[Math.floor(Math.random()*pool.length)].id;
+ const visits=Object.values(BY_ID).filter(e=>e.privateVisit&&(e.owner||staff.some(([id])=>id===e.id))&&e.id!==state.previousOpening);
+ if(visits.length&&Math.random()<0.12){state.card=visits[Math.floor(Math.random()*visits.length)].id;residence().resume=policy;}
+ else state.card=policy;
+ state.previousOpening=state.card;
+}
 function succeed(){state.house=null;state.history.push({start:state.termStart,end:state.month,ending:state.ending});state.month++;state.termStart=state.month;state.ending=null;state.coupPressure=0;state.phase='choice';state.briefing=false;state.nextOverride=null;state.stats={...INITIAL_STATS};state.inauguration=true;state.card='succession';state.seen=[];state.yearsWon=0;state.afterElection=null;save();render()}
 function reset(){state=fresh();save();render()}
 $('restart').addEventListener('click',()=>{$('modal-content').replaceChildren(node('h2','','New Valdoria?'),node('p','','Starting over will erase the entire national history, including the archive.'));$('close-modal').textContent='CANCEL';$('modal').showModal();$('close-modal').onclick=()=>{$('modal').close();$('close-modal').textContent='CONTINUE'};const yes=node('button','choice','START OVER');yes.addEventListener('click',()=>{$('modal').close();reset()});$('modal-content').append(yes)});
