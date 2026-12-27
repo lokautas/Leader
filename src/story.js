@@ -182,6 +182,54 @@ EVENTS.push(
  report('orlin-swap','The Northern Bridge','“Two of our missing border guards are home. Orlin crossed the bridge alone. Our generals wanted him here to stand trial.”'),
  report('orlin-check','The Second Copy','“We found another copy of the seating plan in the protocol office. Someone marked your chair in pencil. Orlin’s copy was clean.”')
 );
+const option=(text,effects,rapport=0,more={})=>({text,effects,rapport,...more});
+const envoy={speaker:'Adrian Volkov',role:'AMBASSADOR OF VEYRA'};
+function special(id,person,title,body,choices,extra={}){
+ const {speaker,role}=typeof person==='string'?EVENTS.find(e=>e.speaker.endsWith(person)):person;
+ EVENTS.push({id,speaker,role,title,body,choices,special:true,kind:person===envoy?'FOREIGN DELEGATION':'NATIONAL CRISIS',...extra});
+}
+special('rail-pass',envoy,'The Midnight Train','“Our freight trains come back empty. Let us carry Valdorian grain north at half the usual tariff. We want our own inspectors at your stations.”',[
+ option('Sign the agreement.',{economy:12,military:-6},1),
+ option('Offer joint inspections.',{economy:6,popularity:-3},1),
+ option('Keep the stations under our control.',{military:6,economy:-4},-1)]);
+special('summons',envoy,'The Missing Patrol','“My men crossed a river that moved six hundred yards in the spring floods. Shall we send surveyors before either of us sends soldiers?”',[
+ option('Commission a joint survey.',{economy:-6,popularity:6},2),
+ option('Demand a public apology.',{popularity:7,military:-3},-1),
+ option('Close the crossing.',{economy:-9,military:8},-2)]);
+special('pact',envoy,'Two Signatures','“My government will pull its artillery back from the frontier if you do the same. Our presidents can sign tomorrow.”',[
+ option('Sign the non-aggression pact.',{military:-8,economy:8},2,{pact:true}),
+ option('Invite neutral observers first.',{economy:-5,popularity:5},1),
+ option('Reject the pact.',{military:6,popularity:-4},-1)]);
+special('protest-note',envoy,'A Diplomatic Complaint','“Your customs officers held our medical convoy overnight. A hospital lost a shipment of insulin. My government expects an answer.”',[
+ option('Replace the shipment.',{economy:-7,popularity:5},1),
+ option('Open a joint inquiry.',{military:-4,stability:6},1),
+ option('Defend the officers.',{military:5,popularity:-5},-1)]);
+special('clock-demand',envoy,'The Clockmaker’s Passport','“Tomas Orlin is a citizen of Veyra. His daughter has been waiting outside my office every morning. Let me take him home.”',[
+ option('Agree to a transfer under guard.',{military:-7,stability:6},2),
+ option('Allow a consular visit only.',{economy:-3,popularity:4},1),
+ option('Refuse access and publish the demand.',{popularity:7,stability:-6},-2)]);
+special('deadline',envoy,'Until Midnight','“My driver has orders to leave before the bridges close. Withdraw your forward patrols tonight and I can still call my capital.”',[
+ option('Order a withdrawal.',{military:-9,popularity:-5},2),
+ option('Ask for emergency talks.',{economy:-7},1,{talks:true}),
+ option('Stand firm and mobilise.',{military:10,economy:-9},-2,{escalate:true})]);
+special('truce',envoy,'The White Car','“I crossed the front in a white car. Both sides stopped firing to let me pass. We could make that silence permanent.”',[
+ option('Sign a monitored ceasefire.',{military:-6,economy:8},2,{endsWar:true}),
+ option('Offer a mutual withdrawal.',{economy:-8,popularity:6},1,{endsWar:true}),
+ option('Continue the campaign.',{military:8,stability:-8},-1)]);
+function crisis(key,lead,first,second,answers,actions){
+ special(key+'-start',lead,...first,answers,{starts:key});
+ special(key+'-resolve',lead,...second,actions.map(([t,e],i)=>({text:t,effects:e,resolve:i<2?key:null})),{review:key});
+}
+crisis('economy','Voss',['The Third Closure','“Three mills have shut in a month. The banks have stopped lending, even to firms with orders on the books. We are in recession.”'],['Friday’s Payroll','“The banks will reopen their credit lines if we guarantee payroll. The unions have a different offer. They’ll accept shorter shifts if we protect every job.”'],[
+ option('Fund emergency wages.',{economy:-5,popularity:9}),option('Redirect defence orders to the mills.',{military:-8,economy:7}),option('Let the banks absorb the losses.',{popularity:-7,economy:4})],[
+ ['Guarantee payroll and end the credit freeze.',{economy:12,stability:-7}],['Approve shorter shifts to reopen the mills.',{economy:9,popularity:-6}],['Delay the settlement and extend wage relief.',{popularity:8,economy:-4}]]);
+crisis('environment','Orne',['The Grey River','“A containment tank at the isotope plant split overnight. The river is carrying radioactive waste past three towns.”'],['Below the Spillway','“The leak is still feeding the river. We can seal the tank today or divert the channel and drain the site. Either will stop the contamination.”'],[
+ option('Evacuate the valley.',{economy:-9,popularity:8}),option('Send army engineers.',{military:-8,environment:6}),option('Close the water intake.',{economy:-5,environment:4})],[
+ ['Pay specialists to seal the tank.',{economy:-11,environment:13}],['Use army engineers to divert the channel.',{military:-9,environment:10}],['Keep distributing bottled water for now.',{economy:-4,popularity:6}]]);
+crisis('popularity','Karel',['The Palace Ledger','“Your office paid rent for thirty families last winter. I visited every address. They’re all empty lots. Tomorrow the country sees the receipts.”'],['On the Record','“The missing rent went to a company owned by your chief of staff. Families are waiting outside the courthouse. Who will answer them?”'],[
+ option('Publish the accounts.',{popularity:6,stability:-7}),option('Pay for an audit.',{economy:-6,popularity:4}),option('Defend the chief of staff.',{popularity:-6,stability:6})],[
+ ['Dismiss the chief and release the evidence.',{popularity:11,stability:-7}],['Appoint a prosecutor and repay the families.',{economy:-10,popularity:9}],['Postpone testimony and keep the office intact.',{stability:7,popularity:-3}]]);
+EVENTS.find(e=>e.id==='clock-demand').privateVisit=true;
 export const BY_ID=Object.fromEntries(EVENTS.map(e=>[e.id,e]));
 BY_ID.war.choices[2].endsWar=true;
 BY_ID['peace-deal'].choices[0].endsWar=true;
@@ -190,12 +238,34 @@ export function eligible(event,flags){return !event.requires||flags.includes(eve
 const arcs=[["churchSupport","church-mediation",2],["churchInquiry","church-review",2],["approved-load","furnaces",2],["approved-silo","weevils",2],["approved-night","uniforms",2],["approved-sirens","keys",2],["approved-bridge","ferry",2],["approved-badges","patrol",2],["approved-district","ballots",2],["approved-hotel","checkout",2],["austerity","workers",1],["foreignDebt","creditors",2],["wealthTax","business",2],["audit","audit",1],["armyRejected","security",1],["coal","smoke",2],["armyFunded","general-power",2],["armyAudit","general-audit",1],["borderTension","war",2],["strike","strike-escalation",1],["coverup","leak",2],["coupPlot","ultimatum",1],["warEscalation","war-cost",2],["peaceTalks","peace-deal",2],["generalEmpowered","ultimatum",2]];
 const gated=new Set(arcs.map(a=>a[1]));
 export function rememberChoice(state,choice){state.pending??=[];for(const flag of choice.flags||[]){for(const [trigger,id,delay] of arcs){if(trigger===flag&&!state.pending.some(p=>p.id===id)&&!state.seen.includes(id))state.pending.push({id,due:state.choicesMade+delay});}}}
+function specialNext(s){
+ const active=Object.keys(s.crises||{});
+ const size=active.length+Number(!!s.atWar);
+ const warPending=s.pending.some(p=>p.id==='war');
+ const canFight=!s.atWar&&!warPending&&size<2&&!s.seen.includes('war');
+ if(canFight && s.invasion){s.invasion=false;return 'war'}
+ if(!s.atWar&&!warPending&&s.summoned){s.summoned=false;return 'summons'}
+ if(canFight && s.choicesMade>=2){
+  const risk=(.0095+(s.stats.military<30 ? .014 : 0))*Math.pow(.68,s.rapport||0)*(s.pact ? .25 : 1);
+  if(Math.random()<risk)return Math.random()<.30||s.seen.includes('deadline')?'war':'deadline';
+ }
+ if(size+Number(warPending)<2 && s.choicesMade>=2 && Math.random()<(size ? .026 : .059)){
+  const keys=['economy','environment','popularity'].filter(k=>!active.includes(k)&&!s.seen.includes(k+'-start'));
+  if(keys.length)return keys[Math.floor(Math.random()*keys.length)]+'-start';
+ }
+ if(!s.atWar&&!warPending&&Math.random()<.10){
+  const ids=['rail-pass','pact','protest-note'].filter(id=>!s.seen.includes(id));
+  if(ids.length)return ids[Math.floor(Math.random()*ids.length)];
+ }
+}
 export function chooseNext(state){
 
  state.pending??=[];
  const due=state.pending.filter(p=>p.due<=state.choicesMade&&(p.repeat||!state.seen.includes(p.id)));
- if(due.length){const p=due[0];state.pending=state.pending.filter(x=>x.id!==p.id);return p.id;}
- const candidates=EVENTS.filter(e=>!e.privateVisit&&!['opening','treasury','first-days','election','succession'].includes(e.id)&&!gated.has(e.id)&&eligible(e,state.flags));
+ if(due.length){const p=due[0];state.pending=state.pending.filter(x=>x.id!==p.id);return p.id==='peace-deal'&&!state.seen.includes('truce')?'truce':p.id;}
+ const extra=specialNext(state);
+ if(extra)return extra;
+ const candidates=EVENTS.filter(e=>!e.special && !(e.id==='border'&&(state.atWar||state.seen.includes('war')||Object.keys(state.crises||{}).length>=2||state.pending.some(p=>p.id==='war'))) && !e.privateVisit&&!['opening','treasury','first-days','election','succession'].includes(e.id)&&!gated.has(e.id)&&eligible(e,state.flags));
  const unseen=candidates.filter(e=>!state.seen.includes(e.id));const pool=unseen.length?unseen:candidates;
  const weighted=pool.map(e=>({e,w:1+(['journalist','scandal'].includes(e.id)?7:0)+(['protests','workers'].includes(e.id)&&state.stats.stability<35?5:0)+(e.id==='budget'&&state.stats.economy<35?4:0)+(e.id==='water'&&state.stats.environment<35?4:0)+(e.id==='veterans'&&state.stats.military<35?4:0)}));
  let roll=Math.random()*weighted.reduce((a,b)=>a+b.w,0);for(const x of weighted){roll-=x.w;if(roll<0)return x.e.id;}return pool[0].id;
