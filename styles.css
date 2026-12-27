@@ -49,3 +49,9 @@ body,html{background:#090909}
  .photo img{animation:expose .38s ease-out}
  @keyframes expose{from{opacity:.55}to{opacity:1}}
 }
+.moment{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;mask-image:linear-gradient(black 84%,transparent)}
+.card.ceremony{padding-top:8px;border:0}
+.ceremony h2{font-size:clamp(26px,7vw,36px);margin:12px 0}
+.duration{font-size:11px;letter-spacing:.1em;margin-top:16px;color:#ddd}
+.ceremony .choice{margin-top:20px;width:100%;min-height:50px;background:#eeeae2;color:#151515;letter-spacing:.09em;border-radius:3px}
+@media(prefers-reduced-motion:no-preference){.moment{animation:expose .55s ease-out}}
