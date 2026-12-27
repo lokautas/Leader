@@ -1,4 +1,13 @@
-import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0150';
+import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0160';
+import {register,track,textFor,legacy} from './legacy.js?v=0160';
+register(BY_ID);
+function appendLegacy(container,entry){
+ if(!entry)return;
+ const block=node('section','legacy');
+ block.append(node('h3','',entry.title));
+ for(const line of entry.lines)block.append(node('p','',line));
+ container.append(block);
+}
 const KEY='valdoria-alpha-0.1-save';const $=id=>document.getElementById(id);
 const fresh=()=>({inauguration:true,atWar:false,stats:{...INITIAL_STATS},month:0,termStart:0,history:[],filings:{},verdict:null,transmission:false,yearsWon:0,electionsHeld:[],card:'opening',lastEvent:null,seen:[],flags:[],choicesMade:0,briefing:false,phase:'choice',lastResult:'',lastEffects:{},ending:null});
 function load(){try{const data=JSON.parse(localStorage.getItem(KEY));if(data&&data.stats&&BY_ID[data.card]&&Number.isInteger(data.month)){
@@ -158,6 +167,7 @@ function archive(index){
       const label=year+' · Presidency '+(i+1);
       const row=node('section','record');
       row.append(node('strong','',label),node('p','',entry?.ending||state.ending||'In office'));
+      appendLegacy(row,entry?entry.legacy:state.ending?legacy(state,BY_ID):null);
       if(i<paperCount())row.append(action(papers[i][0]+'  ›',()=>archive(i),'record-link'));
       box.append(row);
     }
@@ -216,6 +226,7 @@ function renderMoment(scene){
   card.append(node('div','kicker',year+' · '+(end?'END OF PRESIDENCY':'INAUGURATION DAY')),
     node('h2','',title),node('p','',body));
   if(end)card.append(node('div','duration','TIME IN OFFICE · '+duration.join(', ')));
+  if(end)appendLegacy(card,legacy(state,BY_ID));
   const button=node('button','choice primary',end?'BEGIN A NEW PRESIDENCY':'TAKE THE OATH');
   button.onclick=end?succeed:()=>{state.inauguration=false;beginPresidency();save();render()};
   if(end&&ready()){
@@ -227,6 +238,8 @@ function renderMoment(scene){
   scene.append(art,card);
 }
 function visitText(event){
+ const remembered=textFor(state,event);
+ if(remembered)return remembered;
  if(event.speaker==='Adrian Volkov' && state.rapport && event.id!=='deadline'){
   return (state.rapport>0?'Volkov sets aside his prepared statement. ':'Volkov reads from a sealed dispatch. ')+event.body;
  }
@@ -326,7 +339,7 @@ if(showLoss){
   if(!state.pending.some(p=>p.id==='peace-deal'))state.pending.push({id:'peace-deal',due:state.choicesMade+5,repeat:true});
  }
 }
-for(const [key,difference]of Object.entries(effects)){state.stats[key]=clamp(state.stats[key]+difference)}state.flags=[...new Set([...state.flags,...(choice.flags||[])])];state.seen=[...new Set([...state.seen,event.id])];if(!event.privateVisit){state.choicesMade++;rememberChoice(state,choice)}
+for(const [key,difference]of Object.entries(effects)){state.stats[key]=clamp(state.stats[key]+difference)}state.flags=[...new Set([...state.flags,...(choice.flags||[])])];state.seen=[...new Set([...state.seen,event.id])];if(!event.privateVisit){state.choicesMade++;rememberChoice(state,choice);if(policyRound(event))track(state,event,choice,index,BY_ID)}
 if(event.privateVisit)recordVisit(event.id,index);
 if(['scandal','journalist'].includes(event.id)&&index===2&&!state.seen.includes('hearing')){
   const h=residence();h.hearing=h.turn+3;
@@ -357,6 +370,7 @@ if(policy)scheduleVisit();
 save();render()}
 function beginPresidency(){
  state.flags=[];state.pending=[];state.choicesMade=0;state.seen=[];state.nextOverride=null;state.afterElection=null;state.house=null;
+ if(state.inherited){state.card="inheritance";return}
  const blocked=new Set(['war','war-cost','peace-deal','opening','succession','election','church-mediation','church-review']);
  const pool=Object.values(BY_ID).filter(e=>!e.special&&!e.privateVisit&&!e.requires&&!blocked.has(e.id)&&e.id!==state.previousOpening);
  const policy=pool[Math.floor(Math.random()*pool.length)].id;
@@ -365,7 +379,11 @@ function beginPresidency(){
  else state.card=policy;
  state.previousOpening=state.card;
 }
-function succeed(){state.crises={};state.rapport=0;state.pact=false;state.summoned=false;state.invasion=false;state.atWar=false;state.house=null;state.history.push({start:state.termStart,end:state.month,ending:state.ending});state.month++;state.termStart=state.month;state.ending=null;state.coupPressure=0;state.phase='choice';state.briefing=false;state.nextOverride=null;state.stats={...INITIAL_STATS};state.inauguration=true;state.card='succession';state.seen=[];state.yearsWon=0;state.afterElection=null;save();render()}
+function succeed(){
+ const summary=legacy(state,BY_ID);
+ state.inherited=summary.file||null;
+ state.record=null;
+ state.crises={};state.rapport=0;state.pact=false;state.summoned=false;state.invasion=false;state.atWar=false;state.house=null;state.history.push({start:state.termStart,end:state.month,ending:state.ending,legacy:summary});state.month++;state.termStart=state.month;state.ending=null;state.coupPressure=0;state.phase='choice';state.briefing=false;state.nextOverride=null;state.stats={...INITIAL_STATS};state.inauguration=true;state.card='succession';state.seen=[];state.yearsWon=0;state.afterElection=null;save();render()}
 function reset(){state=fresh();save();render()}
 $('restart').addEventListener('click',()=>{$('modal-content').replaceChildren(node('h2','','New Valdoria?'),node('p','','Starting over will erase the entire national history, including the archive.'));$('close-modal').textContent='CANCEL';$('modal').showModal();$('close-modal').onclick=()=>{$('modal').close();$('close-modal').textContent='CONTINUE'};const yes=node('button','choice','START OVER');yes.addEventListener('click',()=>{$('modal').close();reset()});$('modal-content').append(yes)});
 function indicatorGuide(){

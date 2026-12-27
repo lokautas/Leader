@@ -78,3 +78,6 @@ body,html{background:#090909}
 .status [data-war=round]::after{content:"";position:absolute;right:-7px;top:56%;width:8px;height:8px;border:solid #ff8175;border-width:0 3px 3px 0;transform:rotate(45deg);animation:war-drop 1.65s ease-in-out infinite}
 @keyframes war-drop{0%,100%{translate:0 -2px;opacity:.65}55%{translate:0 3px;opacity:1}}
 @media(prefers-reduced-motion:reduce){.status [data-war=round]::after{animation:none}}
+.legacy{margin:14px 0;padding:12px 0 4px;border-block:1px solid #555;text-align:left}
+.legacy h3{margin:0 0 9px;font:normal 21px Georgia,serif;color:#f2eee5}
+.legacy p,.card .legacy p{margin:7px 0;font:14px/1.45 Georgia,serif;color:#dedbd5}

@@ -246,12 +246,22 @@ function specialNext(s){
  if(canFight && s.invasion){s.invasion=false;return 'war'}
  if(!s.atWar&&!warPending&&s.summoned){s.summoned=false;return 'summons'}
  if(canFight && s.choicesMade>=2){
-  const risk=(.0095+(s.stats.military<30 ? .014 : 0))*Math.pow(.68,s.rapport||0)*(s.pact ? .25 : 1);
+  const risk=(.0113+(s.stats.military<30 ? .014 : 0))*Math.pow(.68,s.rapport||0)*(s.pact ? .25 : 1);
   if(Math.random()<risk)return Math.random()<.30||s.seen.includes('deadline')?'war':'deadline';
  }
- if(size+Number(warPending)<2 && s.choicesMade>=2 && Math.random()<(size ? .026 : .059)){
-  const keys=['economy','environment','popularity'].filter(k=>!active.includes(k)&&!s.seen.includes(k+'-start'));
-  if(keys.length)return keys[Math.floor(Math.random()*keys.length)]+'-start';
+ if(size+Number(warPending)<2 && s.choicesMade>=2){
+  const flags=s.flags;
+  const risks={
+   economy:.013+(s.stats.economy<36 ? .007:0)+(flags.includes('foreignDebt') ? .004:0),
+   environment:.0064+(flags.includes('coal')||s.stats.environment<35 ? .006:0),
+   popularity:.0101+(flags.includes('coverup') ? .014:0)+(s.stats.popularity<30 ? .004:0)
+  };
+  let draw=Math.random();
+  for(const [key,risk] of Object.entries(risks)){
+   if(active.includes(key)||s.seen.includes(key+'-start'))continue;
+   draw-=risk*(size ? .45:1);
+   if(draw<0)return key+'-start';
+  }
  }
  if(!s.atWar&&!warPending&&Math.random()<.10){
   const ids=['rail-pass','pact','protest-note'].filter(id=>!s.seen.includes(id));
@@ -261,7 +271,7 @@ function specialNext(s){
 export function chooseNext(state){
 
  state.pending??=[];
- const due=state.pending.filter(p=>p.due<=state.choicesMade&&(p.repeat||!state.seen.includes(p.id)));
+ const due=state.pending.filter(p=>p.due<=state.choicesMade&&!(p.id==='boom-year'&&state.crises?.economy)&&!(p.id==='honours'&&state.atWar)&&(p.repeat||!state.seen.includes(p.id)));
  if(due.length){const p=due[0];state.pending=state.pending.filter(x=>x.id!==p.id);return p.id==='peace-deal'&&!state.seen.includes('truce')?'truce':p.id;}
  const extra=specialNext(state);
  if(extra)return extra;
