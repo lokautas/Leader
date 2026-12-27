@@ -59,7 +59,7 @@ EVENTS.push(
     {text:'Cancel the banquet. Alert the guests.',effects:{popularity:-7}},
     {text:'Let Varn investigate in private.',effects:{economy:-8}},
     blank('Dismiss the report. Keep the date.')]),
-  personal('safe',intel,'The Empty Ballroom','“We have the conspirators in custody. Your decision gave us the time we needed.” Varn folds the guest list and puts it in his pocket.',[blank('Call the families of the guests.')]),
+  personal('safe',intel,'The Empty Ballroom','“We have the conspirators in custody. Your decision gave us the time we needed.” Varn folds the guest list and puts it in his pocket.',[{...blank('Question the palace clockmaker yourself.'),next:'orlin'},blank('Call the families of the guests.')]),
   personal('hearing',{speaker:'Opposition Leader Daria Quill',role:'OPPOSITION LEADER',initials:'DQ'},'Under Oath','“You defended an official accused of corruption. Parliament has ordered you to surrender the original files. Refuse, and we have the votes to remove you.”',[
     {text:'Release the files and testify.',effects:{popularity:-10}},
     {text:'Accept independent judicial supervision.',effects:{stability:-8}},
@@ -162,6 +162,26 @@ for (const event of EVENTS) {
     }
   }
 }
+const spy={speaker:'Tomas Orlin',role:'VEYRAN INTELLIGENCE',initials:'TO'};
+const interview=(id,title,body,choices)=>({...personal(id,spy,title,body,choices),kind:'INTERROGATION'});
+const verdict=[
+ {text:'Give his testimony to an independent court.',effects:{popularity:7,economy:-6},next:'orlin-court'},
+ {text:'Offer Veyra a prisoner exchange.',effects:{military:-6,popularity:5},next:'orlin-swap'},
+ {text:'Keep him under guard while Varn checks his story.',effects:{economy:-8,military:5},next:'orlin-check'}
+];
+const report=(id,title,body)=>personal(id,intel,title,body,[blank('Return to the briefing.')]);
+EVENTS.push(
+ interview('orlin','The Clockmaker','“Tomas Orlin. For eleven years I’ve wound the clocks in this palace. For nine I’ve sent reports north to Veyra, my country. Yes, I gave them the seating plan. I thought they wanted to know who had your ear.”',[
+  {...blank('What did you report about me?'),next:'orlin-reports'},
+  {...blank('Who asked for the seating plan?'),next:'orlin-list'},
+  {...blank('Did Veyra order my death?'),next:'orlin-order'}]),
+ interview('orlin-reports','The Spare Chair','“Who you kept waiting. Who stayed after dinner. Last winter you set an extra place for a northern diplomat. My superiors knew you wanted peace before your own cabinet did.”',verdict),
+ interview('orlin-list','A Familiar Seal','“A woman from your protocol office. She brought a letter with the embassy seal. I knew her because she used to bring me tea. I never knew her name.”',verdict),
+ interview('orlin-order','The Last Dispatch','“I can tell you what my orders said. Find out who sits beside the president. Two days later someone offered me money to stay home that night. I took it.”',verdict),
+ report('orlin-court','Open Court','“Orlin pleaded guilty to espionage. The court released his reports. So far, none links the Veyran government to the attempt on your life.”'),
+ report('orlin-swap','The Northern Bridge','“Two of our missing border guards are home. Orlin crossed the bridge alone. Our generals wanted him here to stand trial.”'),
+ report('orlin-check','The Second Copy','“We found another copy of the seating plan in the protocol office. Someone marked your chair in pencil. Orlin’s copy was clean.”')
+);
 export const BY_ID=Object.fromEntries(EVENTS.map(e=>[e.id,e]));
 export function clamp(value){return Math.max(0,Math.min(100,value))}
 export function eligible(event,flags){return !event.requires||flags.includes(event.requires)}

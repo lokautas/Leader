@@ -1,4 +1,4 @@
-import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0130';
+import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0140';
 const KEY='valdoria-alpha-0.1-save';const $=id=>document.getElementById(id);
 const fresh=()=>({inauguration:true,stats:{...INITIAL_STATS},month:0,termStart:0,history:[],filings:{},verdict:null,transmission:false,yearsWon:0,electionsHeld:[],card:'opening',lastEvent:null,seen:[],flags:[],choicesMade:0,briefing:false,phase:'choice',lastResult:'',lastEffects:{},ending:null});
 function load(){try{const data=JSON.parse(localStorage.getItem(KEY));if(data&&data.stats&&BY_ID[data.card]&&Number.isInteger(data.month)){
@@ -15,7 +15,7 @@ const haircuts=['M-52 30V-35Q-52-78 0-78Q52-78 52-35V30L36 24V-28L-35-18V30Z','M
 function castDetails(p){const k=p?.[4];const shapes={glasses:'<path d="M-40-9h31v16h-31z M9-9h31v16H9z M-9-3H9" fill="none" stroke="#111"/>',medals:'<path d="M-42 115h25m-25 9h25" stroke="#ddd" stroke-width="5"/>',scarf:'<path d="M-28 70L28 70 15 130-12 105Z" fill="#999"/>',coat:'<path d="M-65 76L-30 125-55 160M65 76L30 125 55 160" fill="none" stroke="#aaa"/>',vest:'<path d="M-65 80L-35 170H35L65 80" fill="#777"/>',work:'<path d="M-70 100h35v30h-35z M35 100h35v30H35z" fill="#888"/>',bow:'<path d="M-24 99L0 108 24 99V120L0 111-24 120Z" fill="#222"/>',medical:'<path d="M-75 80L-45 170H45L75 80" fill="#ccc"/><path d="M40 110v22m-11-11h22" stroke="#333" stroke-width="5"/>',round:'<circle cx="-23" cy="0" r="17" fill="none"/><circle cx="23" cy="0" r="17" fill="none"/><path d="M-6 0H6"/>',brooch:'<circle cx="42" cy="104" r="8" fill="#ddd"/>',double:'<path d="M-20 120v55m40-55v55" stroke="#aaa" stroke-dasharray="4 13" stroke-width="6"/>',rescue:'<path d="M-85 100h170M-90 150h180" stroke="#ccc" stroke-width="9"/>',pearls:'<path d="M-24 76Q0 110 24 76" stroke="#eee" stroke-width="5" stroke-dasharray="2 5" fill="none"/>',engineer:'<path d="M-70 105h40v25h-40z" fill="#777"/><path d="M-58 100v20" stroke="#eee"/>',overcoat:'<path d="M-65 76L-20 105-45 180M65 76L20 105 45 180" fill="none" stroke="#999" stroke-width="6"/>',police:'<path d="M45 105l12 7-4 15-8 5-8-5-4-15Z" fill="#ddd"/>',collar:'<path d="M-35 75L0 95 35 75" stroke="#ddd" stroke-width="10" fill="none"/>',sash:'<path d="M-70 80L55 180" stroke="#aaa" stroke-width="17"/>'};return shapes[k]||''}
 function portrait(event){
   const el=node('div','portrait illustrated');
-  const profile=event.speaker==='Archbishop Elias Varen'?['Elias Varen']:castDesigns.find(([name])=>event.speaker.endsWith(name))||staff.filter(([,name])=>event.speaker===name).map(([,name])=>[name])[0];
+  const profile=event.speaker==='Tomas Orlin'?['Tomas Orlin']:event.speaker==='Archbishop Elias Varen'?['Elias Varen']:castDesigns.find(([name])=>event.speaker.endsWith(name))||staff.filter(([,name])=>event.speaker===name).map(([,name])=>[name])[0];
   if(profile){
     const art=new Image();
     art.alt='';
@@ -25,7 +25,7 @@ function portrait(event){
       art.replaceWith(drawSpeaker(event));
     },{once:true});
     const surname=profile[0].split(' ').pop().toLowerCase();
-    art.src=new URL('../assets/'+surname+(surname==='varen'?'-0130.webp':'-070.webp'),import.meta.url).href;
+    art.src=new URL('../assets/'+surname+(surname==='orlin'?'-0140.webp':surname==='varen'?'-0130.webp':'-070.webp'),import.meta.url).href;
     el.classList.add('photo');
     el.append(art);
   }else{
@@ -270,6 +270,8 @@ if(choice.election){state.electionsHeld=[...new Set([...(state.electionsHeld||[]
 if(!state.ending&&!choice.election){if(!event.privateVisit&&checkPowerImbalance(state))state.ending='Senior officers seized control in a military coup amid national crisis.';else if(state.stats.military<=5)state.ending='A coalition of senior officers seized control in a military coup after '+(state.month-state.termStart)+' months in office.';else if(state.stats.economy<=5)state.ending='The economy collapsed. Mass demonstrations brought down your government after '+(state.month-state.termStart)+' months.';else if(state.stats.environment<=5)state.ending='Environmental catastrophe made Valdoria increasingly uninhabitable. Your government could not survive the crisis.';else if(state.stats.stability<=5)state.ending='A nationwide uprising forced your government to resign after '+(state.month-state.termStart)+' months.';else if(state.stats.popularity<=5)state.ending='Public support evaporated and your coalition withdrew its confidence after '+(state.month-state.termStart)+' months.'}
 if(state.ending){save();render()}else advance()}
 function advance(){if(state.ending){render();return}const prior=state.card;const next=state.nextOverride;state.phase='choice';state.briefing=false;state.lastEvent=prior;state.nextOverride=null;if(BY_ID[prior].privateVisit){
+  // Keep the interrupted policy or ballot until the entire interview ends.
+  if(next && BY_ID[next]?.privateVisit){state.card=next;save();render();return}
   state.card=state.house.resume;state.house.resume=null;save();render();return;
 }
 const policy=!['opening','succession','election'].includes(prior);
@@ -297,5 +299,30 @@ function beginPresidency(){
 function succeed(){state.house=null;state.history.push({start:state.termStart,end:state.month,ending:state.ending});state.month++;state.termStart=state.month;state.ending=null;state.coupPressure=0;state.phase='choice';state.briefing=false;state.nextOverride=null;state.stats={...INITIAL_STATS};state.inauguration=true;state.card='succession';state.seen=[];state.yearsWon=0;state.afterElection=null;save();render()}
 function reset(){state=fresh();save();render()}
 $('restart').addEventListener('click',()=>{$('modal-content').replaceChildren(node('h2','','New Valdoria?'),node('p','','Starting over will erase the entire national history, including the archive.'));$('close-modal').textContent='CANCEL';$('modal').showModal();$('close-modal').onclick=()=>{$('modal').close();$('close-modal').textContent='CONTINUE'};const yes=node('button','choice','START OVER');yes.addEventListener('click',()=>{$('modal').close();reset()});$('modal-content').append(yes)});
-$('help').addEventListener('click',()=>{$('modal-content').replaceChildren(node('h2','','How to Play'),node('p','','Your goal is simple: remain in power as long as possible. Each card brings a political decision. Your choices change the four national indicators and may lead to future crises.'),node('p','','An optional Intelligence Briefing reveals the immediate numerical effects of every option. The advertisement is simulated; no real ad plays. Long-term consequences remain hidden.'),node('p','','Public trust decides elections. Watch for strikes and riots. Severe unrest can trigger an uprising even if you are popular. If an indicator collapses, your presidency may end. After the opening briefing, each policy decision advances three months. Elections arrive every four years. Palace visits take no time. People remember how you treat them. Progress saves automatically in this browser.'));$('close-modal').textContent='CONTINUE';$('close-modal').onclick=()=>{$('modal').close()};$('modal').showModal()});
+function indicatorGuide(){
+ const descriptions={
+  economy:'The strength of the economy and the treasury. Collapse can bring down your government.',
+  environment:'The health of the land, air and water. Ecological collapse ends your presidency.',
+  military:'The strength and loyalty of the armed forces. Weak support risks a coup. An all-powerful army can also seize control during a crisis.',
+  popularity:'How much voters trust you. You need 49% to win each four-year election. If trust collapses, your coalition can remove you sooner.'
+ };
+ return Object.entries(METRICS).map(([key,label])=>{
+  const row=node('div','guide-row');
+  const icon=node('span','');
+  icon.innerHTML='<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+metricIcons[key]+'</svg>';
+  const copy=node('div','');
+  copy.append(node('strong','',label),node('p','',descriptions[key]));
+  row.append(icon,copy);
+  return row;
+ });
+}
+$('help').addEventListener('click',()=>{
+ $('modal-content').replaceChildren(node('h2','','How to Play'),
+ node('p','','Stay in office as long as you can. A fuller icon means a higher level. Red warns you that a level is low.'),
+ ...indicatorGuide(),
+ node('p','','Watch for strikes and riots. Severe unrest can trigger an uprising even if you are popular.'),
+ node('p','','Policy decisions advance time by three months. Private visits take no time. People remember how you treat them.'),
+ node('p','','Intelligence Briefing previews immediate effects on the four indicators. The ad is simulated. Progress saves in this browser.'));
+ $('modal').scrollTop=0;
+ $('close-modal').textContent='CONTINUE';$('close-modal').onclick=()=>{$('modal').close()};$('modal').showModal()});
 render();

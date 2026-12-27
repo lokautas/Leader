@@ -68,3 +68,8 @@ body,html{background:#090909}
 .ceremony p+p{margin-top:12px}
 @media(prefers-reduced-motion:no-preference){.moment.signal{animation:interference .85s ease-out}}
 @keyframes interference{0%{opacity:0}30%{filter:contrast(2.4);opacity:.5}52%{opacity:.3}100%{opacity:1;filter:contrast(1)}}
+
+#modal{max-height:85dvh;overflow-y:auto}
+.guide-row{display:flex;align-items:flex-start;gap:14px;padding-top:12px;border-top:1px solid #ffffff30}
+.guide-row strong{font-size:13px;letter-spacing:1px}
+.guide-row p{margin:4px 0 12px}
