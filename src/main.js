@@ -1,4 +1,4 @@
-import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0100';
+import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0110';
 const KEY='valdoria-alpha-0.1-save';const $=id=>document.getElementById(id);
 const fresh=()=>({inauguration:true,stats:{...INITIAL_STATS},month:0,termStart:0,history:[],filings:{},verdict:null,transmission:false,yearsWon:0,electionsHeld:[],card:'opening',lastEvent:null,seen:[],flags:[],choicesMade:0,briefing:false,phase:'choice',lastResult:'',lastEffects:{},ending:null});
 function load(){try{const data=JSON.parse(localStorage.getItem(KEY));if(data&&data.stats&&BY_ID[data.card]&&Number.isInteger(data.month)){
@@ -173,11 +173,17 @@ function renderMoment(scene){
   if(end)margin(card);
   scene.append(art,card);
 }
+function visitText(event){
+  if(!event.id.endsWith('-return'))return event.body;
+  const topic=state.house?.replies?.[event.id.slice(0,-7)];
+  if(!topic)return event.body;
+  return '“Do you remember ‘'+topic+'’? You took me seriously then. Tonight I heard something I couldn’t explain, so I went straight to Varn.” The director confirms the plot was stopped before the toast.';
+}
 function render(){renderStats();const event=BY_ID[state.card];$('term').textContent=String(2147+Math.floor(state.month/12));$('date').textContent=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'][state.month%12]+' · '+(2147+Math.floor(state.month/12));$('tenure').textContent='IN OFFICE · '+(state.month-state.termStart)+' MONTHS';
 const scene=$('scene');scene.replaceChildren();
 if(state.transmission)return renderTransmission(scene);
 if(state.ending||state.inauguration)return renderMoment(scene);
-scene.append(portrait(event));const card=node('div','card');card.append(node('div','kicker',event.kind),node('h2','',event.title),node('p','',event.body));scene.append(card);
+scene.append(portrait(event));const card=node('div','card');card.append(node('div','kicker',event.kind),node('h2','',event.title),node('p','',visitText(event)));scene.append(card);
 if(state.month-state.termStart===3*(state.history.length%4)&&state.card!=='first-days')margin(card);
 if(state.phase==='result'){advance();return}
 const options=node('div','options');event.choices.forEach((choice,index)=>{const b=node('button','choice',choice.text);b.addEventListener('click',()=>makeChoice(index));options.append(b);if(state.briefing){const p=node('div','effects');p.innerHTML=effectsString(choice.effects);options.append(p)}});if(!state.briefing&&event.choices.length>1){const briefing=node('button','briefing','◈ INTELLIGENCE BRIEFING · REVEAL IMPACTS (AD DEMO)');briefing.addEventListener('click',()=>{state.briefing=true;save();render()});options.append(briefing)}scene.append(options)}
@@ -185,7 +191,7 @@ function checkPowerImbalance(s,random=Math.random){const a=s.stats;const weak=[a
 // Interrupt an already selected policy card without consuming its turn or re-rolling it.
 function residence(){
   return state.house??={turn:0,met:{},visitAt:2+Math.floor(Math.random()*3),
-    warningAt:Math.random()<.77?4+Math.floor(Math.random()*4):null};
+    warningAt:Math.random()<.69?4+Math.floor(Math.random()*4):null};
 }
 function scheduleVisit(){
   const h=residence();
@@ -203,9 +209,17 @@ function scheduleVisit(){
     h.hearing=null;visit='hearing';
   }else if(h.warningAt && h.turn>=h.warningAt){
     h.warningAt=null;visit='warning';
+   }else if(h.mail?.length&&h.mail[0].due<=h.turn){
+    visit=h.mail.shift().id;
   }else if(h.turn>=h.visitAt){
     const pool=staff.filter(([id])=>!(id in h.met));
-    if(pool.length)visit=pool[Math.floor(Math.random()*pool.length)][0];
+    if(pool.length){
+      const owner=pool[Math.floor(Math.random()*pool.length)][0];
+      const options=[owner,...Object.values(BY_ID).filter(e=>e.owner===owner).map(e=>e.id)];
+      const freshOptions=options.filter(key=>!state.pastVisits?.includes(key));
+      const available=freshOptions.length?freshOptions:options;
+      visit=available[Math.floor(Math.random()*available.length)];
+    }
     h.visitAt=h.turn+4+Math.floor(Math.random()*4);
   }
   if(visit){h.resume=state.card;state.card=visit}
@@ -217,7 +231,26 @@ function recordVisit(id,index){
     h.banquet=h.turn+2+Math.floor(Math.random()*3);
     const present=Object.keys(h.met);
     h.witness=present[Math.floor(Math.random()*present.length)];
-  }else if(staff.some(([key])=>key===id))h.met[id]=index;
+  }else {
+    const event=BY_ID[id];
+    const owner=event.owner||id;
+    if(!staff.some(([key])=>key===owner))return;
+    state.pastVisits??=[];
+    state.pastVisits.push(id);
+    if(state.pastVisits.length>20)state.pastVisits.shift();
+    h.met[owner]=event.owner?(event.trust===index?0:1):index;
+    if(event.owner){
+      h.replies??={};
+      h.replies[owner]=event.title;
+      h.mail??=[];
+      if(id==='garden-0'&&index===0)h.mail.push({id:'rose',due:h.turn+3});
+      if(id==='drive-12'){
+        const real=Math.random()<.58;
+        const report=real?(index===2?'stall':'fault'):(index===2?null:'clear');
+        if(report)h.mail.push({id:report,due:h.turn+2});
+      }
+    }
+  }
 }
 function makeChoice(index){const event=BY_ID[state.card],choice=event.choices[index];if(!choice)return;for(const [key,difference]of Object.entries(choice.effects)){state.stats[key]=clamp(state.stats[key]+difference)}state.flags=[...new Set([...state.flags,...(choice.flags||[])])];state.seen=[...new Set([...state.seen,event.id])];if(!event.privateVisit){state.choicesMade++;rememberChoice(state,choice)}
 if(event.privateVisit)recordVisit(event.id,index);
@@ -226,7 +259,7 @@ if(['scandal','journalist'].includes(event.id)&&index===2&&!state.seen.includes(
 }
 if(choice.finale)state.ending=choice.finale+' · '+(2147+Math.floor(state.month/12));
 state.lastEffects=choice.effects;state.lastResult=choice.result||'Your decision has been recorded.';state.lastEvent=event.id;state.nextOverride=choice.next||(event.id==='succession'?'first-days':null);state.phase='result';state.briefing=false;
-if(choice.election){state.electionsHeld=[...new Set([...(state.electionsHeld||[]),state.month])];if(state.stats.popularity<53||state.stats.stability<33){state.ending='You lost the general election after '+(state.month-state.termStart)+' months in office. The voters chose a different future.'}else{state.yearsWon++;state.lastResult='You win another mandate. The country has chosen to trust you again.';state.stats.popularity=clamp(state.stats.popularity-8)}}
+if(choice.election){state.electionsHeld=[...new Set([...(state.electionsHeld||[]),state.month])];if(state.stats.popularity<49||state.stats.stability<33){state.ending='You lost the general election after '+(state.month-state.termStart)+' months in office. The voters chose a different future.'}else{state.yearsWon++;state.lastResult='You win another mandate. The country has chosen to trust you again.';state.stats.popularity=clamp(state.stats.popularity-8)}}
 if(!state.ending){if(!event.privateVisit&&checkPowerImbalance(state))state.ending='Senior officers seized control in a military coup amid national crisis.';else if(state.stats.military<=5)state.ending='A coalition of senior officers seized control in a military coup after '+(state.month-state.termStart)+' months in office.';else if(state.stats.economy<=5)state.ending='The economy collapsed. Mass demonstrations brought down your government after '+(state.month-state.termStart)+' months.';else if(state.stats.environment<=5)state.ending='Environmental catastrophe made Valdoria increasingly uninhabitable. Your government could not survive the crisis.';else if(state.stats.stability<=5)state.ending='A nationwide uprising forced your government to resign after '+(state.month-state.termStart)+' months.';else if(state.stats.popularity<=5)state.ending='Public support evaporated and your coalition withdrew its confidence after '+(state.month-state.termStart)+' months.'}
 if(state.ending){save();render()}else advance()}
 function advance(){if(state.ending){render();return}const prior=state.card;const next=state.nextOverride;state.phase='choice';state.briefing=false;state.lastEvent=prior;state.nextOverride=null;if(BY_ID[prior].privateVisit){
