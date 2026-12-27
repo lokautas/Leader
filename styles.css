@@ -55,3 +55,16 @@ body,html{background:#090909}
 .duration{font-size:11px;letter-spacing:.1em;margin-top:16px;color:#ddd}
 .ceremony .choice{margin-top:20px;width:100%;min-height:50px;background:#eeeae2;color:#151515;letter-spacing:.09em;border-radius:3px}
 @media(prefers-reduced-motion:no-preference){.moment{animation:expose .55s ease-out}}
+.bottom .quiet{min-height:44px;letter-spacing:.07em}
+#records{width:min(92vw,450px);max-height:85dvh;overflow:auto;padding:20px;background:#141414;border:1px solid #555}
+#records h2,#records h3{font:normal 26px Georgia,serif;color:#f2eee5;margin:12px 0}
+#records h3{font-size:20px}#records p{color:#d7d4ce}
+#records .choice,.ceremony .choice{display:block;width:100%;margin-top:12px;min-height:46px}
+#records .quiet{margin-top:10px;font-size:12px;min-height:44px}
+.record{padding:14px 0;border-top:1px solid #393939}
+.record p{margin:5px 0}
+.record-link,.marginalia{display:block;background:none;border:0;padding:0;min-height:44px;color:#b9b6ae;cursor:pointer;text-align:left;font:italic 15px Georgia,serif}
+.marginalia{margin-left:auto;font:11px monospace;letter-spacing:.03em;color:#a6a39d}
+.ceremony p+p{margin-top:12px}
+@media(prefers-reduced-motion:no-preference){.moment.signal{animation:interference .85s ease-out}}
+@keyframes interference{0%{opacity:0}30%{filter:contrast(2.4);opacity:.5}52%{opacity:.3}100%{opacity:1;filter:contrast(1)}}

@@ -1,6 +1,6 @@
 import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice}from './story.js?v=081';
 const KEY='valdoria-alpha-0.1-save';const $=id=>document.getElementById(id);
-const fresh=()=>({inauguration:true,stats:{...INITIAL_STATS},month:0,termStart:0,history:[],yearsWon:0,electionsHeld:[],card:'opening',lastEvent:null,seen:[],flags:[],choicesMade:0,briefing:false,phase:'choice',lastResult:'',lastEffects:{},ending:null});
+const fresh=()=>({inauguration:true,stats:{...INITIAL_STATS},month:0,termStart:0,history:[],filings:{},verdict:null,transmission:false,yearsWon:0,electionsHeld:[],card:'opening',lastEvent:null,seen:[],flags:[],choicesMade:0,briefing:false,phase:'choice',lastResult:'',lastEffects:{},ending:null});
 function load(){try{const data=JSON.parse(localStorage.getItem(KEY));if(data&&data.stats&&BY_ID[data.card]&&Number.isInteger(data.month)){
   const inauguration=data.inauguration??(!data.ending&&data.month===(data.termStart||0)&&['opening','succession'].includes(data.card));
   return {...fresh(),...data,inauguration,stats:inauguration?{...INITIAL_STATS}:{...INITIAL_STATS,...data.stats}}
@@ -51,6 +51,99 @@ const scenes = [
   ['Loss of Confidence', 'One by one, your coalition partners leave the chamber. The Speaker calls the vote. You have lost your majority.'],
   ['Electoral Defeat', 'You concede as the final district reports. Across the square, your successor steps up to the microphones.']
 ];
+// Records belong to presidencies, independent of elections and policy effects.
+const papers = [
+  ['Oath register','The carbon copy already bears your signature. The ink on the original is still wet.','File the signed copy','Replace the carbon'],
+  ['Radio transcript','A woman clears her throat on the state frequency. Six seconds later, the same sound comes from an empty chair.','Cut the dead air','Keep the full recording'],
+  ['Cabinet photograph','The caption lists eighteen officials. A nineteenth reflection appears in the window, holding a ledger.','Leave the edges intact','Crop to the cabinet'],
+  ['Survey office','A staircase beneath Parliament descends eleven floors on paper. The builders remember pouring only two.','Update the plans','Retain the survey'],
+  ['Treasury receipt','An office on the eleventh floor below ground has paid its rent a century in advance. The coins carry your profile.','Return the coins','Seal the original envelope'],
+  ['Civil registry','The same witness signed every transfer of power. The pressure of her pen is identical, down to a tear in the paper.','Bind the pages together','Remove duplicate signatures'],
+  ['Weather station','A technician reports a second sunrise at 03.17. In the photograph, daylight stops at the border.','Recalibrate the exposure','Store the negative'],
+  ['Telephone exchange','A call from your office arrives while the line is disconnected. Your own voice asks, “How many of us have there been?”','Keep the tape','Erase the interference'],
+  ['Print works','Tomorrow’s paper arrived with two front pages. Both announce the end of your presidency. They disagree on the cause.','Pulp the misprint','Preserve both editions'],
+  ['Transfer of custody','A woman in a high collar asks for the unaltered records. “When the last speech is over, leave the microphone on.”','Leave the channel open','End transmission']
+];
+function paperCount(){
+  return Math.min(papers.length,state.history.length+(state.inauguration?0:1));
+}
+function ready(){
+  return !state.verdict && state.history.length+Number(!!state.ending)>=papers.length &&
+    papers.every((_,i)=>state.filings[i]===true);
+}
+function action(label,fn,cls='choice'){
+  const b=node('button',cls,label);
+  b.type='button'; b.onclick=fn; return b;
+}
+function archive(index){
+  const box=$('records');
+  const close=()=>box.close();
+  box.replaceChildren(node('div','kicker','REPUBLIC OF VALDORIA'),node('h2','','National Archive'));
+  if(Number.isInteger(index)&&index>=0&&index<paperCount()){
+    const [title,note,keep,correct]=papers[index];
+    const file=original=>{
+      state.filings[index]=original; save(); close(); render();
+      if(ready()&&!state.ending) archive();
+    };
+    const options=[action(keep,()=>file(true)),action(correct,()=>file(false))];
+    if([1,3,4,6,8].includes(index))options.reverse();
+    const status=state.filings[index];
+    box.append(node('h3','',title),node('p','',note),
+      node('small','',status===undefined?'PENDING REVIEW':status?'ORIGINAL ON FILE':'AMENDED COPY ON FILE'),
+      ...options,action('All records',()=>archive(),'quiet'));
+  }else{
+    if(ready())box.append(action('Resume transmission',()=>{close();transmit()}));
+    if(state.verdict)box.append(action('Final transcript',()=>{close();transmit()}));
+    const total=state.history.length+1;
+    for(let i=total-1;i>=0;i--){
+      const entry=state.history[i];
+      const year=2147+Math.floor((entry?entry.start:state.termStart)/12);
+      const label=year+' · Presidency '+(i+1);
+      const row=node('section','record');
+      row.append(node('strong','',label),node('p','',entry?.ending||state.ending||'In office'));
+      if(i<paperCount())row.append(action(papers[i][0]+'  ›',()=>archive(i),'record-link'));
+      box.append(row);
+    }
+  }
+  box.append(action('CLOSE',close,'choice primary'));
+  if(!box.open)box.showModal();
+  box.scrollTop=0;
+}
+function transmit(){
+  state.transmission=true;save();render();
+}
+function renderTransmission(scene){
+  const art=node('img','moment signal');
+  art.src=new URL('../assets/scene-7-090.webp',import.meta.url).href;
+  art.alt='A silver-haired woman sits beside a floating model of the capital.';
+  const card=node('div','card ceremony');
+  const finish=verdict=>{state.verdict=verdict;save();render()};
+  const result=state.verdict;
+  const last=state.history[9]?.end??state.month;
+  const year=2247+Math.floor(last/12);
+  card.append(node('div','kicker','NATIONAL ARCHIVE  /  '+year),
+    node('h2','',!result?'The Nineteenth Chair':result==='preserve'?'The Next Rehearsal':'The First Morning'));
+  if(!result){
+    card.append(node('p','','The applause cuts out. The woman in the window opens your ledger. “You kept all ten originals. That’s how I knew you could hear me.”'),
+      node('p','','“A century ago, we built a copy of Valdoria to rehearse our future. You have been every president inside it. Tomorrow the real cabinet will enact your decisions, down to the last arrest. Shall I send the record?”'),
+      action('Send the record. Let history repeat.',()=>finish('preserve')),
+      action('Send a blank page. Let them choose.',()=>finish('release')));
+  }else{
+    card.append(node('p','',result==='preserve'?
+      'Across the city, printers wake. The next president reads the first line of your oath. Beneath the paper lies a carbon copy, already signed.':
+      'For the first time in a century, the morning edition has no headline. A child folds it into a plane and throws it over the palace gates. The machine cannot predict where it lands.'),
+      action('Return to Valdoria',()=>{state.transmission=false;save();render()},'choice primary'));
+  }
+  scene.append(art,card);
+}
+$('archive').onclick=()=>archive();
+
+const marginalia=['Signed in duplicate','Carrier signal · 6 seconds','Plate XIX','Sublevel XI','Rent prepaid · 100 years','Witness unchanged','Sunrise · 03.17','Line disconnected','Second edition','Channel open'];
+function margin(card){
+  const i=state.history.length;
+  if(i>=paperCount()||state.filings[i]!==undefined)return;
+  card.append(action(marginalia[i],()=>archive(i),'marginalia'));
+}
 function renderMoment(scene){
   const end=state.ending;
   const id=!end?0:end.includes('coup')?1:end.includes('economy')?2:
@@ -68,19 +161,26 @@ function renderMoment(scene){
   if(end)card.append(node('div','duration','TIME IN OFFICE · '+duration.join(', ')));
   const button=node('button','choice primary',end?'BEGIN A NEW PRESIDENCY':'TAKE THE OATH');
   button.onclick=end?succeed:()=>{state.inauguration=false;save();render()};
+  if(end&&ready()){
+    button.textContent='LISTEN';
+    button.onclick=transmit;
+  }
   card.append(button);
+  if(end)margin(card);
   scene.append(art,card);
 }
 function render(){renderStats();const event=BY_ID[state.card];$('term').textContent=String(2147+Math.floor(state.month/12));$('date').textContent=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'][state.month%12]+' · '+(2147+Math.floor(state.month/12));$('tenure').textContent='IN OFFICE · '+(state.month-state.termStart)+' MONTHS';
 const scene=$('scene');scene.replaceChildren();
+if(state.transmission)return renderTransmission(scene);
 if(state.ending||state.inauguration)return renderMoment(scene);
 scene.append(portrait(event));const card=node('div','card');card.append(node('div','kicker',event.kind),node('h2','',event.title),node('p','',event.body));scene.append(card);
+if(state.month-state.termStart===3*(state.history.length%4)&&state.card!=='first-days')margin(card);
 if(state.phase==='result'){advance();return}
 const options=node('div','options');event.choices.forEach((choice,index)=>{const b=node('button','choice',choice.text);b.addEventListener('click',()=>makeChoice(index));options.append(b);if(state.briefing){const p=node('div','effects');p.innerHTML=effectsString(choice.effects);options.append(p)}});if(!state.briefing&&event.choices.length>1){const briefing=node('button','briefing','◈ INTELLIGENCE BRIEFING · REVEAL IMPACTS (AD DEMO)');briefing.addEventListener('click',()=>{state.briefing=true;save();render()});options.append(briefing)}scene.append(options)}
 function checkPowerImbalance(s,random=Math.random){const a=s.stats;const weak=[a.economy,a.environment,a.stability,a.popularity].filter(v=>v<=25).length;if(a.military<100||!weak){s.coupPressure=0;return false} s.coupPressure=(s.coupPressure||0)+1;const risk=Math.min(.85,.12*weak+.10*(s.coupPressure-1));if(random()<risk)return true;if(s.coupPressure===1){s.nextOverride='ultimatum'}return false}
 function makeChoice(index){const event=BY_ID[state.card],choice=event.choices[index];if(!choice)return;for(const [key,difference]of Object.entries(choice.effects)){state.stats[key]=clamp(state.stats[key]+difference)}state.flags=[...new Set([...state.flags,...(choice.flags||[])])];state.seen=[...new Set([...state.seen,event.id])];state.choicesMade++;rememberChoice(state,choice);state.lastEffects=choice.effects;state.lastResult=choice.result||'Your decision has been recorded.';state.lastEvent=event.id;state.nextOverride=choice.next||(event.id==='succession'?'first-days':null);state.phase='result';state.briefing=false;
-if(choice.election){state.electionsHeld=[...new Set([...(state.electionsHeld||[]),state.month])];if(state.stats.popularity<45||state.stats.stability<25){state.ending='You lost the general election after '+state.month+' months in office. The voters chose a different future.'}else{state.yearsWon++;state.lastResult='You win another mandate. The country has chosen to trust you again.';state.stats.popularity=clamp(state.stats.popularity-8)}}
-if(!state.ending){if(checkPowerImbalance(state))state.ending='Senior officers seized control in a military coup amid national crisis.';else if(state.stats.military<=5)state.ending='A coalition of senior officers seized control in a military coup after '+state.month+' months in office.';else if(state.stats.economy<=5)state.ending='The economy collapsed. Mass demonstrations brought down your government after '+state.month+' months.';else if(state.stats.environment<=5)state.ending='Environmental catastrophe made Valdoria increasingly uninhabitable. Your government could not survive the crisis.';else if(state.stats.stability<=5)state.ending='A nationwide uprising forced your government to resign after '+state.month+' months.';else if(state.stats.popularity<=5)state.ending='Public support evaporated and your coalition withdrew its confidence after '+state.month+' months.'}
+if(choice.election){state.electionsHeld=[...new Set([...(state.electionsHeld||[]),state.month])];if(state.stats.popularity<45||state.stats.stability<25){state.ending='You lost the general election after '+(state.month-state.termStart)+' months in office. The voters chose a different future.'}else{state.yearsWon++;state.lastResult='You win another mandate. The country has chosen to trust you again.';state.stats.popularity=clamp(state.stats.popularity-8)}}
+if(!state.ending){if(checkPowerImbalance(state))state.ending='Senior officers seized control in a military coup amid national crisis.';else if(state.stats.military<=5)state.ending='A coalition of senior officers seized control in a military coup after '+(state.month-state.termStart)+' months in office.';else if(state.stats.economy<=5)state.ending='The economy collapsed. Mass demonstrations brought down your government after '+(state.month-state.termStart)+' months.';else if(state.stats.environment<=5)state.ending='Environmental catastrophe made Valdoria increasingly uninhabitable. Your government could not survive the crisis.';else if(state.stats.stability<=5)state.ending='A nationwide uprising forced your government to resign after '+(state.month-state.termStart)+' months.';else if(state.stats.popularity<=5)state.ending='Public support evaporated and your coalition withdrew its confidence after '+(state.month-state.termStart)+' months.'}
 if(state.ending){save();render()}else advance()}
 function advance(){if(state.ending){render();return}const prior=state.card;const next=state.nextOverride;state.phase='choice';state.briefing=false;state.lastEvent=prior;state.nextOverride=null;if(!['opening','succession','election'].includes(prior))state.month+=3;
 const elapsed=state.month-state.termStart;
@@ -93,6 +193,6 @@ if(elapsed>=48*(state.yearsWon+1)&&prior!=='election'){
 }save();render()}
 function succeed(){state.history.push({start:state.termStart,end:state.month,ending:state.ending});state.month++;state.termStart=state.month;state.ending=null;state.coupPressure=0;state.phase='choice';state.briefing=false;state.nextOverride=null;state.stats={...INITIAL_STATS};state.inauguration=true;state.card='succession';state.seen=[];state.yearsWon=0;state.afterElection=null;save();render()}
 function reset(){state=fresh();save();render()}
-$('restart').addEventListener('click',()=>{$('modal-content').replaceChildren(node('h2','','New Valdoria?'),node('p','','Starting over will erase the entire national history.'));$('close-modal').textContent='CANCEL';$('modal').showModal();$('close-modal').onclick=()=>{$('modal').close();$('close-modal').textContent='CONTINUE'};const yes=node('button','choice','START OVER');yes.addEventListener('click',()=>{$('modal').close();reset()});$('modal-content').append(yes)});
+$('restart').addEventListener('click',()=>{$('modal-content').replaceChildren(node('h2','','New Valdoria?'),node('p','','Starting over will erase the entire national history, including the archive.'));$('close-modal').textContent='CANCEL';$('modal').showModal();$('close-modal').onclick=()=>{$('modal').close();$('close-modal').textContent='CONTINUE'};const yes=node('button','choice','START OVER');yes.addEventListener('click',()=>{$('modal').close();reset()});$('modal-content').append(yes)});
 $('help').addEventListener('click',()=>{$('modal-content').replaceChildren(node('h2','','How to Play'),node('p','','Your goal is simple: remain in power as long as possible. Each card brings a political decision. Your choices change the five national indicators and may lead to future crises.'),node('p','','An optional Intelligence Briefing reveals the immediate numerical effects of every option. The advertisement is simulated; no real ad plays. Long-term consequences remain hidden.'),node('p','','If an indicator collapses, your presidency may end. After the opening briefing, each policy decision advances three months. Elections arrive every four years. Progress saves automatically in this browser.'));$('close-modal').textContent='CONTINUE';$('close-modal').onclick=()=>{$('modal').close()};$('modal').showModal()});
 render();
