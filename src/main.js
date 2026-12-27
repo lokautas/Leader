@@ -109,7 +109,7 @@ function portrait(event){
       art.replaceWith(drawSpeaker(event));
     },{once:true});
     const surname=profile[0].split(' ').pop().toLowerCase();
-    art.src=new URL('../assets/'+surname+(surname==='volkov'?'-0150.webp':surname==='orlin'?'-0140.webp':surname==='varen'?'-0130.webp':'-070.webp'),import.meta.url).href;
+    art.src=new URL('../assets/'+surname+(['volkov','voss','rey','ruden','bell','vale'].includes(surname)?'-0180.webp':surname==='orlin'?'-0140.webp':surname==='varen'?'-0130.webp':'-070.webp'),import.meta.url).href;
     el.classList.add('photo');
     el.append(art);
   }else{
@@ -269,7 +269,7 @@ function renderMoment(scene){
   const id=endingId(end);
   const [title,body]=scenes[id];
   const art=node('img','moment');
-  art.src=new URL('../assets/scene-'+id+'-080.webp',import.meta.url).href;
+  art.src=new URL('../assets/scene-'+id+([0,1,4,5,6,8].includes(id)?'-0180.webp':'-080.webp'),import.meta.url).href;
   art.alt='';
   const card=node('div','card ceremony');
   const months=state.month-state.termStart, years=Math.floor(months/12);
