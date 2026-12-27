@@ -28,8 +28,30 @@ const symbols={
  popularity:'<path stroke="none" fill="currentColor" d="M11 5Q5-1 2 6Q-1 12 11 22L8 13L12 11L9 8ZM13 5Q20-1 22 6Q25 12 13 22L11 14L16 11L12 8Z"/>'
 };
 function affected(key,event){return state.crises?.[key]||event.starts===key}
-function roundEffects(event,choice){
+// The briefing and the decision use the same adjusted policy effects.
+// Personal visits, ballots and ongoing crisis drains are never scaled.
+const tradeoffs={
+ audit:{1:{economy:-6}},trade:{1:{popularity:-5}},scandal:{1:{economy:-4}},
+ 'general-audit':{1:{popularity:-7}},'church-prayer':{0:{economy:-4},1:{popularity:-2}},
+ 'church-confession':{1:{popularity:-2}},'church-powers':{0:{economy:-3}},
+ 'church-manuscript':{0:{economy:-3},2:{popularity:2,economy:-2}},
+ 'church-mediation':{0:{economy:-5},1:{popularity:-3}}
+};
+function policyEffects(event,choice){
  const effects={...choice.effects};
+ if(!policyRound(event))return effects;
+ Object.assign(effects,tradeoffs[event.id]?.[event.choices.indexOf(choice)]);
+ const term=Math.min(3,state.yearsWon||0);
+ const cost=[1.05,1.32,1.55,1.61][term];
+ const benefit=[1,.96,.90,.90][term];
+ for(const [key,value] of Object.entries(effects)){
+  if(key==="stability")continue;
+  effects[key]=Math.sign(value)*Math.round(Math.abs(value)*(value<0?cost:benefit));
+ }
+ return effects;
+}
+function roundEffects(event,choice){
+ const effects=policyEffects(event,choice);
  if(policyRound(event))for(const key of Object.keys(symbols)){
   if(affected(key,event))effects[key]=(effects[key]||0)-2;
  }
@@ -253,7 +275,7 @@ const scene=$('scene');scene.replaceChildren();
 if(state.transmission)return renderTransmission(scene);
 if(state.ending||state.inauguration)return renderMoment(scene);
 scene.append(portrait(event));const card=node('div','card');card.append(node('div','kicker',event.kind),node('h2','',event.title),node('p','',visitText(event)));scene.append(card);
-if(state.lastEvent==='election'&&state.yearsWon)card.prepend(node('div','kicker','RE-ELECTED · NEW FOUR-YEAR TERM'));
+if(state.lastEvent==='election'&&state.yearsWon)card.prepend(node('div','kicker',state.yearsWon<=3?'RE-ELECTED · HIGHER POLICY COSTS':'RE-ELECTED · NEW FOUR-YEAR TERM'));
 if(event.id==='election')card.append(node('p','','Public trust decides the vote.'));
 if(state.stats.stability<35){
  const urgent=state.stats.stability<=20;
@@ -409,7 +431,7 @@ $('help').addEventListener('click',()=>{
  ...indicatorGuide(),
  node('p','','Crossed swords mean war, a falling graph means recession, a radiation sign means contamination and a broken heart means scandal. A downward chevron means the crisis drains that indicator this round. Resolve it in follow-up decisions.'),
  node('p','','Watch for strikes and riots. Severe unrest can trigger an uprising even if you are popular.'),
- node('p','','Policy decisions advance time by three months. Private visits take no time. People remember how you treat them.'),
+ node('p','','Policy decisions advance time by three months. Each re-election through the fourth term raises policy costs. Gains shrink slightly in terms two and three. Private visits take no time. People remember how you treat them.'),
  node('p','','Intelligence Briefing previews immediate effects on the four indicators. The ad is simulated. Progress saves in this browser.'));
  $('modal').scrollTop=0;
  $('close-modal').textContent='CONTINUE';$('close-modal').onclick=()=>{$('modal').close()};$('modal').showModal()});
