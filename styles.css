@@ -73,3 +73,8 @@ body,html{background:#090909}
 .guide-row{display:flex;align-items:flex-start;gap:14px;padding-top:12px;border-top:1px solid #ffffff30}
 .guide-row strong{font-size:13px;letter-spacing:1px}
 .guide-row p{margin:4px 0 12px}
+.status .war-mark{display:none;position:absolute;z-index:2;right:-12px;top:-3px;width:19px;height:19px;padding:2px;box-sizing:border-box;border-radius:50%;background:#391a19;color:#ff9082;box-shadow:0 0 0 1px #ae5149}
+.status [data-war=round] .war-mark,.status [data-war=paused] .war-mark{display:block}
+.status [data-war=round]::after{content:"";position:absolute;right:-7px;top:56%;width:8px;height:8px;border:solid #ff8175;border-width:0 3px 3px 0;transform:rotate(45deg);animation:war-drop 1.65s ease-in-out infinite}
+@keyframes war-drop{0%,100%{translate:0 -2px;opacity:.65}55%{translate:0 3px;opacity:1}}
+@media(prefers-reduced-motion:reduce){.status [data-war=round]::after{animation:none}}
