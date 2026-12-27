@@ -1,4 +1,4 @@
-import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0110';
+import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0120';
 const KEY='valdoria-alpha-0.1-save';const $=id=>document.getElementById(id);
 const fresh=()=>({inauguration:true,stats:{...INITIAL_STATS},month:0,termStart:0,history:[],filings:{},verdict:null,transmission:false,yearsWon:0,electionsHeld:[],card:'opening',lastEvent:null,seen:[],flags:[],choicesMade:0,briefing:false,phase:'choice',lastResult:'',lastEffects:{},ending:null});
 function load(){try{const data=JSON.parse(localStorage.getItem(KEY));if(data&&data.stats&&BY_ID[data.card]&&Number.isInteger(data.month)){
@@ -16,7 +16,9 @@ function castDetails(p){const k=p?.[4];const shapes={glasses:'<path d="M-40-9h31
 function portrait(event){
   const el=node('div','portrait illustrated');
   const profile=castDesigns.find(([name])=>event.speaker.endsWith(name))||staff.filter(([,name])=>event.speaker===name).map(([,name])=>[name])[0];
-  if(profile){
+  if(event.speaker==='Archbishop Elias Varen'){
+    const art=node('div','');art.innerHTML=`<svg viewBox="0 0 500 300" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="chapel"><stop stop-color="#777"/><stop offset="1" stop-color="#171717"/></radialGradient></defs><rect width="500" height="300" fill="url(#chapel)"/><path d="M50 250V90Q100 0 150 90V250M350 250V90Q400 0 450 90V250" fill="none" stroke="#888" stroke-width="3"/><path d="M100 300Q110 200 215 185H285Q390 200 400 300" fill="#161616"/><path d="M230 184H270V222H230Z" fill="#ddd"/><ellipse cx="250" cy="125" rx="49" ry="70" fill="#aaa"/><path d="M201 125Q180 40 250 42Q320 40 299 125L285 80Q250 58 215 80Z" fill="#ddd"/><path d="M219 119L239 116M261 116L281 119M250 120L244 145L255 147M232 166Q250 173 268 166" fill="none" stroke="#444" stroke-width="3"/><path d="M250 224V274M232 242H268" stroke="#aaa" stroke-width="4"/></svg>`;el.append(art);
+  }else if(profile){
     const art=new Image();
     art.alt='';
     art.fetchPriority='high';
