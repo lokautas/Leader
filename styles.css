@@ -158,3 +158,6 @@ body:not(.contrast) .app.home{
 .home .imprint{color:#fff;font-weight:600}
 .home .seal-home{filter:grayscale(1) drop-shadow(0 3px 8px #000)}
 .home nav button:active,.options button:active{box-shadow:inset 0 0 0 2px currentColor}
+.scene .archive-prompt{width:90%;margin:8px 5%;font:16px/1.35 Georgia,serif;text-align:left;border-left:3px solid #eee6d4;padding:10px 14px}
+.clue-card .recovered{border-left:2px solid #cec3a8;padding-left:12px;margin:0 0 16px;font-style:italic}
+.options .defer{font:16px Georgia,serif;color:#ece9df;min-height:48px;text-decoration:underline}

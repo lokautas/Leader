@@ -219,6 +219,7 @@ function archive(index='endings'){
  if(Number.isInteger(index)&&index>=0&&index<paperCount()){
   const [title,note,a,b]=papers[index];
   const file=original=>{
+   if(state.filings[index]===undefined)pauseRecovery();
    state.filings[index]=original;save();render();archive('clues');
   };
   const keepFirst=firstIsOriginal(index);
@@ -303,30 +304,57 @@ const clueContext=[
  'The archivist recognises the woman from the window. She needs a complete record of what happens after you leave office.'
 ];
 const firstIsOriginal=i=>![1,3,4,6,8].includes(i);
+function missedClues(){
+ return papers.map((_,i)=>i).filter(i=>i<state.history.length&&state.filings[i]===undefined);
+}
+function pauseRecovery(){
+ state.recoverAfter=state.month+6;
+}
 function activeClue(){
- const i=state.history.length;
- if(state.inauguration||state.verdict||state.transmission||i>=papers.length||state.filings[i]!==undefined)return -1;
- // Do not separate a summons from the ambassador in an existing save.
- return state.card==='summons'&&!state.ending ? -1 : i;
+ const current=state.history.length;
+ if(state.inauguration||state.verdict||state.transmission)return -1;
+ if(state.card==='summons'&&!state.ending)return -1;
+ if(current<papers.length&&state.filings[current]===undefined)return current;
+ const event=BY_ID[state.card];
+ if(state.ending||event.privateVisit||event.starts||event.review||warPolicy.has(event.id)||
+    event.id==='election'||state.lastEvent==='election'||state.briefing||
+    state.month<(state.recoverAfter??0))return -1;
+ return missedClues()[0]??-1;
+}
+function archivePrompt(scene){
+ if(state.verdict||state.transmission||state.inauguration)return;
+ const missing=missedClues();
+ const revised=papers.findIndex((_,i)=>i<paperCount()&&state.filings[i]===false);
+ if(missing.length){
+  scene.append(action('Unopened clue · '+papers[missing[0]][0]+' →',()=>archive(missing[0]),'choice archive-prompt'));
+ }else if(revised>=0){
+  scene.append(action('Review amended evidence · '+papers[revised][0]+' →',()=>archive(revised),'choice archive-prompt'));
+ }else if(ready()&&!state.ending){
+  scene.append(action('Secret transmission available · Listen',transmit,'choice archive-prompt'));
+ }
 }
 function renderClue(scene,i){
  const [title,note,a,b]=papers[i];
+ const recovered=i<state.history.length;
  const card=node('div','card clue-card');
+ if(recovered)card.append(node('p','recovered','The archivist has found an unopened file from Presidency '+(i+1)+'. You can examine it now without losing your place.'));
  card.append(node('div','kicker','NATIONAL ARCHIVE · CLUE '+(i+1)+' OF '+papers.length),
    node('h2','',title),node('p','',note),node('p','',clueContext[i]));
  const guide=node('div','clue-guide');
  const count=papers.filter((_,n)=>state.filings[n]===true).length;
  guide.append(node('strong','',count+' of 10 originals preserved'),
-   node('p','',i===0?'Each president uncovers one clue. Preserve all ten originals to unlock a secret transmission after ten presidencies.':'After ten presidencies, all ten originals unlock a secret transmission.'),
+   node('p','',!recovered&&i===0?'Each president uncovers one clue. Preserve all ten originals to unlock a secret transmission after ten presidencies.':'After ten presidencies, all ten originals unlock a secret transmission.'),
    node('p','','You can revise your choice in Archive → Clues. No time passes.'));
  const options=node('div','options');
  function decide(original){
   if(activeClue()!==i)return;
   cue('decision');
   state.filings[i]=original;
+  pauseRecovery();
   save();render();
  }
  options.append(action(a,()=>decide(firstIsOriginal(i))),action(b,()=>decide(!firstIsOriginal(i))));
+ if(recovered)options.append(action('Bring this back later',()=>{pauseRecovery();save();render()},'quiet defer'));
  scene.append(card,guide,options);
 }
 function renderMoment(scene){
@@ -378,6 +406,7 @@ const scene=$('scene');scene.replaceChildren();
 if(state.transmission)return renderTransmission(scene);
 const clue=activeClue();
 if(clue>=0)return renderClue(scene,clue);
+archivePrompt(scene);
 if(state.ending||state.inauguration)return renderMoment(scene);
 scene.append(portrait(event));const card=node('div','card');card.append(node('div','kicker',event.kind),node('h2','',event.title),node('p','',visitText(event)));scene.append(card);
 if(state.lastEvent==='election'&&state.yearsWon)card.prepend(node('div','kicker',state.yearsWon<=3?'RE-ELECTED · HIGHER POLICY COSTS':'RE-ELECTED · NEW FOUR-YEAR TERM'));
@@ -647,7 +676,7 @@ $('help').addEventListener('click',()=>{
  $('modal-content').replaceChildren(node('h2','','How to Play'),
  node('p','','Stay in office as long as you can. A fuller icon means a higher level. Red warns you that a level is low.'),
  ...indicatorGuide(),
- node('p','','After each of the first ten oaths, you decide what goes into the National Archive. Preserve all ten originals and complete ten presidencies to hear a secret transmission. Review your choices under Archive → Clues.'),
+ node('p','','After each of the first ten oaths, you decide what goes into the National Archive. Preserve all ten originals and complete ten presidencies to hear a secret transmission. Unopened files return during later presidencies. You can also review them at any time under Archive → Clues without restarting.'),
  node('p','','Crossed swords mean war, a falling graph means recession, a radiation sign means contamination and a broken heart means scandal. A downward chevron means the crisis drains that indicator this round. Resolve it in follow-up decisions.'),
  node('p','','Watch for strikes and riots. Severe unrest can trigger an uprising even if you are popular.'),
  node('p','','Policy decisions advance time by three months. Each re-election through the fourth term raises policy costs. Gains shrink slightly in terms two and three. Private visits take no time. People remember how you treat them.'),
