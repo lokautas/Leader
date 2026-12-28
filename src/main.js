@@ -1,5 +1,5 @@
 import {audioSettings,narration,cue} from './sound.js?v=0201';
-import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0192';
+import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0204';
 import {register,track,textFor,legacy} from './legacy.js?v=0190';
 register(BY_ID);
 function appendLegacy(container,entry){
@@ -131,7 +131,7 @@ function castDetails(p){const k=p?.[4];const shapes={glasses:'<path d="M-40-9h31
 const dispatches={
  war:['WAR DECLARED','Veyran tanks roll through a broken checkpoint on the northern frontier.'],
  arrivals:['MASS DISPLACEMENT','Crowds of families carrying luggage stretch back across the river frontier.'],
- 'economy-start':['RECESSION','Workers queue beside the locked gates of a silent mill.'],
+ 'economy-start':['RECESSION','A supervisor explains shorter shifts while work continues on a nearby production line.'],
  'environment-start':['RADIATION ALERT','Emergency crews in protective suits survey a spill along the river.'],
  'popularity-start':['CORRUPTION SCANDAL','Cameras flash over the palace ledger and photographs of vacant lots.']
 };
@@ -142,7 +142,7 @@ function crisisScene(event){
  art.alt=description;
  art.fetchPriority='high';
  art.addEventListener('error',()=>art.replaceWith(node('p','dispatch-fallback',description)),{once:true});
- art.src=new URL('../assets/crisis/'+event.id+'-0203.webp',import.meta.url).href;
+ art.src=new URL('../assets/crisis/'+event.id+(event.id==='economy-start'?'-0204.webp':'-0203.webp'),import.meta.url).href;
  frame.append(art);
  return frame;
 }
