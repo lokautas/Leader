@@ -219,7 +219,7 @@ const evidence=[
  ['receipt','Silver coins with a presidential profile spill onto a receipt.'],
  ['registry','A magnifying glass reveals the same signature on two registry pages.'],
  ['sunrise','Two suns hang low over the border between daylight and darkness.'],
- ['telephone','A disconnected telephone lies beside a tape recorder.'],
+ ['telephone','A woman’s shadow falls between two Valdorian banners behind a disconnected telephone and tape recorder.'],
  ['editions','Two editions show different pictures on the front page.'],
  ['custody','A silver-haired woman in a high collar stands near a microphone with the ledger.']
 ];
@@ -228,7 +228,7 @@ function evidenceArt(index){
  const art=node('img','evidence');
  art.alt=description;
  art.addEventListener('error',()=>{art.hidden=true},{once:true});
- art.src=new URL('../assets/clues/'+id+'.webp',import.meta.url).href;
+ art.src=new URL('../assets/clues/'+id+'.webp'+(id==='telephone'?'?v=0211':''),import.meta.url).href;
  return art;
 }
 function paperCount(){
