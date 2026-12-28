@@ -1,5 +1,5 @@
 import {audioSettings,narration,cue} from './sound.js?v=0201';
-import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0204';
+import{INITIAL_STATS,METRICS,BY_ID,freshPool,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0210';
 import {register,track,textFor,legacy} from './legacy.js?v=0190';
 register(BY_ID);
 function appendLegacy(container,entry){
@@ -28,7 +28,16 @@ function prepareCar(){
  const cause=roll<danger?'attack':roll<danger+.50?'fault':'clear';
  h.car={cause,rescue:cause==='attack'&&h.met.drive===0&&Math.random()<.75};
 }
-function save(){hasSave=true;prepareCar();try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
+function save(){
+ hasSave=true;
+ prepareCar();
+ try{
+  localStorage.setItem(KEY,JSON.stringify(state));
+  $('save-warning').hidden=true;
+ }catch{
+  $('save-warning').hidden=false;
+ }
+}
 function node(tag,cls,text){const element=document.createElement(tag);if(cls)element.className=cls;if(text!==undefined)element.textContent=text;return element}
 const metricIcons={"economy":"<path d=\"M12 2v20M18 6H9a4 4 0 0 0 0 8h6a4 4 0 0 1 0 8H6\" transform=\"translate(0 -2)\"/>","environment":"<path d=\"M20 4C8 3 3 9 6 16s15 4 14-12ZM4 21l11-11\"/>","military":"<path d=\"M10 1h1v3h-3V3h2z M10 4h1v8q3-1 5-4l2 2q-3 4-7 5v1l3 1-1 2-3-1-1 2 2 4H6l2-6-2-2 1-8 2-2z\" fill=\"currentColor\" stroke=\"none\"/>","stability":"<path d=\"M3 8l9-5 9 5H3Zm2 3v7m5-7v7m4-7v7m5-7v7M3 21h18\"/>","popularity":"<circle cx=\"12\" cy=\"7\" r=\"3\"/><path d=\"M5 21v-3a7 7 0 0 1 14 0v3M3 13a3 3 0 0 1 3-3m15 3a3 3 0 0 0-3-3\"/>"};
 const WAR_COST=3;
@@ -202,6 +211,26 @@ const papers = [
   ['Print works','Tomorrow’s paper arrived with two front pages. Both announce the end of your presidency. They disagree on the cause.','Pulp the misprint','Preserve both editions'],
   ['Transfer of custody','A woman in a high collar asks for the unaltered records. “When the last speech is over, leave the microphone on.”','Leave the channel open and keep the full tape','End transmission']
 ];
+const evidence=[
+ ['oath','A wet signature appears twice on overlapping oath papers beside a fountain pen.'],
+ ['radio','A microphone points at an empty chair. A figure is reflected in the studio window.'],
+ ['cabinet','At the edge of a cropped cabinet photograph, a woman appears in the window.'],
+ ['survey','A staircase in the plans spirals down into darkness.'],
+ ['receipt','Silver coins with a presidential profile spill onto a receipt.'],
+ ['registry','A magnifying glass reveals the same signature on two registry pages.'],
+ ['sunrise','Two suns hang low over the border between daylight and darkness.'],
+ ['telephone','A disconnected telephone lies beside a tape recorder.'],
+ ['editions','Two editions show different pictures on the front page.'],
+ ['custody','A silver-haired woman in a high collar stands near a microphone with the ledger.']
+];
+function evidenceArt(index){
+ const [id,description]=evidence[index];
+ const art=node('img','evidence');
+ art.alt=description;
+ art.addEventListener('error',()=>{art.hidden=true},{once:true});
+ art.src=new URL('../assets/clues/'+id+'.webp',import.meta.url).href;
+ return art;
+}
 function paperCount(){
   return Math.min(papers.length,state.history.length+(state.inauguration?0:1));
 }
@@ -243,7 +272,7 @@ function archive(index='endings'){
   };
   const keepFirst=firstIsOriginal(index);
   const status=state.filings[index];
-  box.append(node('h3','',title),node('p','',note),node('p','',clueContext[index]),node('small','',status===undefined?'PENDING REVIEW':status?'ORIGINAL ON FILE':'AMENDED COPY ON FILE'));
+  box.append(evidenceArt(index),node('h3','',title),node('p','',note),node('p','',clueContext[index]),node('small','',status===undefined?'PENDING REVIEW':status?'ORIGINAL ON FILE':'AMENDED COPY ON FILE'));
   if(!state.verdict)box.append(action(a,()=>file(keepFirst)),action(b,()=>file(!keepFirst)));
   box.append(action('All clues',()=>archive('clues'),'quiet'));
  }else if(tab==='clues'){
@@ -374,7 +403,28 @@ function renderClue(scene,i){
  }
  options.append(action(a,()=>decide(firstIsOriginal(i))),action(b,()=>decide(!firstIsOriginal(i))));
  if(recovered)options.append(action('Bring this back later',()=>{pauseRecovery();save();render()},'quiet defer'));
- scene.append(card,guide,options);
+ scene.append(evidenceArt(i),card,guide,options);
+}
+function lossExplanation(){
+ if(!state.ending)return '';
+ const id=endingId(state.ending);
+ const reason={
+  1:state.stats.military>=100?'The army reached full strength while another part of the country was in crisis. Senior officers took control.':'Military support fell too low to keep the officers loyal.',
+  2:'The treasury ran out of funds.',
+  3:'Environmental damage crossed the point of recovery.',
+  4:'Unrest overwhelmed the government even before the next vote.',
+  5:'Public trust fell too low to hold your coalition together.',
+  6:'Public trust fell short of the support needed for re-election.',
+  8:'You let the banquet go ahead despite the warning. No one intervened in time.',
+  9:'Defying the order to release the files led to impeachment.',
+  11:'You kept the usual car after Leon asked for a replacement.'
+ }[id];
+ if(!reason)return '';
+ const drain={2:'The credit freeze kept draining the treasury.',3:'The spill was still spreading.',5:'The scandal was still costing you public support.'}[id];
+ const key=({1:'military',2:'economy',3:'environment',4:'stability',5:'popularity'})[id];
+ const context=state.lossRecord;
+ const extra=context?.drain===key?(id===1?'The war was still draining military strength.':drain):'';
+ return [reason,extra,context?.decision?'Your last decision was “'+context.decision+'”':''].filter(Boolean).join(' ');
 }
 function renderMoment(scene){
   const end=state.ending;
@@ -390,7 +440,15 @@ function renderMoment(scene){
   card.append(node('div','kicker',year+' · '+(end?'END OF PRESIDENCY':'INAUGURATION DAY')),
     node('h2','',title),node('p','',body));
   if(end)card.append(node('div','duration','TIME IN OFFICE · '+duration.join(', ')));
-  if(end)appendLegacy(card,legacy(state,BY_ID));
+  if(end){
+    const reason=lossExplanation();
+    if(reason){
+      const detail=node('details','loss-note');
+      detail.append(node('summary','','Why did I lose?'),node('p','',reason));
+      card.append(detail);
+    }
+    appendLegacy(card,legacy(state,BY_ID));
+  }
   const button=node('button','choice primary',end?'BEGIN A NEW PRESIDENCY':'TAKE THE OATH');
   button.onclick=end?succeed:()=>{state.inauguration=false;beginPresidency();save();render()};
   if(end&&ready()){
@@ -536,7 +594,12 @@ function makeChoice(index){
  }
 }
 function resolveChoice(index){const event=BY_ID[state.card],choice=event.choices[index];if(!choice)return;
+if(policyRound(event)&&!event.special&&!event.requires){
+ state.recentPolicies=[...(state.recentPolicies||[]),event.id].slice(-8);
+}
 const effects=roundEffects(event,choice);
+const drains=policyRound(event)?Object.keys(symbols).filter(key=>affected(key,event)):[];
+if(warRound(event))drains.push('military');
 developments(event,choice,index);
 showLoss=warRound(event);
 if(showLoss){
@@ -555,7 +618,11 @@ if(choice.finale)state.ending=choice.finale+' · '+(2147+Math.floor(state.month/
 state.lastEffects=effects;state.lastResult=choice.result||'Your decision has been recorded.';state.lastEvent=event.id;state.nextOverride=visitNext||(choice.next==='first-days'?null:(choice.next||null));state.phase='result';state.briefing=false;
 if(choice.election){state.electionsHeld=[...new Set([...(state.electionsHeld||[]),state.month])];if(state.stats.popularity<49){state.ending='You lost the general election after '+(state.month-state.termStart)+' months in office. The voters chose a different future.'}else{state.yearsWon++;state.lastResult='You win another mandate. The country has chosen to trust you again.';state.stats.popularity=clamp(state.stats.popularity-8)}}
 if(!state.ending&&!choice.election){if(!event.privateVisit&&checkPowerImbalance(state))state.ending='Senior officers seized control in a military coup amid national crisis.';else if(state.stats.military<=5)state.ending='A coalition of senior officers seized control in a military coup after '+(state.month-state.termStart)+' months in office.';else if(state.stats.economy<=5)state.ending='The economy collapsed. Mass demonstrations brought down your government after '+(state.month-state.termStart)+' months.';else if(state.stats.environment<=5)state.ending='Environmental catastrophe made Valdoria increasingly uninhabitable. Your government could not survive the crisis.';else if(state.stats.stability<=5)state.ending='A nationwide uprising forced your government to resign after '+(state.month-state.termStart)+' months.';else if(state.stats.popularity<=5)state.ending='Public support evaporated and your coalition withdrew its confidence after '+(state.month-state.termStart)+' months.'}
-if(state.ending){save();render()}else advance()}
+if(state.ending){
+ const key=({1:'military',2:'economy',3:'environment',5:'popularity'})[endingId(state.ending)];
+ state.lossRecord={decision:choice.text,drain:drains.includes(key)&&state.stats[key]<=5?key:null};
+ save();render()
+}else advance()}
 function advance(){if(state.ending){render();return}const prior=state.card;const next=state.nextOverride;state.phase='choice';state.briefing=false;state.lastEvent=prior;state.nextOverride=null;if(BY_ID[prior].privateVisit){
   // Keep the interrupted policy or ballot until the entire interview ends.
   if(next && BY_ID[next]?.privateVisit){state.card=next;save();render();return}
@@ -586,7 +653,8 @@ function beginPresidency(){
  if(state.inherited){state.card="inheritance";return}
  const blocked=new Set(['war','war-cost','peace-deal','opening','succession','election','church-mediation','church-review']);
  const pool=Object.values(BY_ID).filter(e=>!e.special&&!e.privateVisit&&!e.requires&&!blocked.has(e.id)&&e.id!==state.previousOpening);
- const policy=pool[Math.floor(Math.random()*pool.length)].id;
+ const available=freshPool(pool,state.recentPolicies);
+ const policy=available[Math.floor(Math.random()*available.length)].id;
  const visits=Object.values(BY_ID).filter(e=>e.privateVisit&&(e.owner||staff.some(([id])=>id===e.id))&&e.id!==state.previousOpening);
  if(visits.length&&Math.random()<0.12){state.card=visits[Math.floor(Math.random()*visits.length)].id;residence().resume=policy;}
  else state.card=policy;
@@ -595,7 +663,7 @@ function beginPresidency(){
 function succeed(){
  const summary=legacy(state,BY_ID);
  state.inherited=summary.file||null;
- state.record=null;
+ state.record=null;state.lossRecord=null;
  state.crises={};state.rapport=0;state.pact=false;state.summoned=false;state.invasion=false;state.atWar=false;state.house=null;state.history.push({start:state.termStart,end:state.month,ending:state.ending,legacy:summary});state.month++;state.termStart=state.month;state.ending=null;state.coupPressure=0;state.phase='choice';state.briefing=false;state.nextOverride=null;state.stats={...INITIAL_STATS};state.inauguration=true;state.card='succession';state.seen=[];state.yearsWon=0;state.afterElection=null;save();render()}
 function reset(){state=fresh();save();render()}
 function showHome(){
@@ -675,7 +743,12 @@ for(const button of document.querySelectorAll('[data-access]'))button.onclick=()
  stopReading();$('access').showModal();$('access').scrollTop=0;
 };
 $('done').onclick=()=>$('access').close();
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopReading()});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){
+  stopReading();
+  if(hasSave&&!$('save-warning').hidden)save();
+ }
+});
 function indicatorGuide(){
  const descriptions={
   economy:'The strength of the economy and the treasury. Collapse can bring down your government.',

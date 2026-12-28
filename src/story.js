@@ -290,6 +290,11 @@ function specialNext(s){
   if(ids.length)return ids[Math.floor(Math.random()*ids.length)];
  }
 }
+// Apply only to free draws, never to a queued consequence or a crisis.
+export function freshPool(pool,recent=[]){
+ const fresh=pool.filter(e=>!recent.includes(e.id));
+ return fresh.length?fresh:pool;
+}
 export function chooseNext(state){
 
  state.pending??=[];
@@ -298,7 +303,7 @@ export function chooseNext(state){
  const extra=specialNext(state);
  if(extra)return extra;
  const candidates=EVENTS.filter(e=>!e.special && !(e.id==='border'&&(state.atWar||state.seen.includes('war')||Object.keys(state.crises||{}).length>=2||state.pending.some(p=>p.id==='war'))) && !e.privateVisit&&!['opening','treasury','first-days','election','succession'].includes(e.id)&&!gated.has(e.id)&&eligible(e,state.flags));
- const unseen=candidates.filter(e=>!state.seen.includes(e.id));const pool=unseen.length?unseen:candidates;
+ const unseen=candidates.filter(e=>!state.seen.includes(e.id));const pool=freshPool(unseen.length?unseen:candidates,state.recentPolicies);
  const weighted=pool.map(e=>({e,w:1+(['journalist','scandal'].includes(e.id)?7:0)+(['protests','workers'].includes(e.id)&&state.stats.stability<35?5:0)+(e.id==='budget'&&state.stats.economy<35?4:0)+(e.id==='water'&&state.stats.environment<35?4:0)+(e.id==='veterans'&&state.stats.military<35?4:0)}));
  let roll=Math.random()*weighted.reduce((a,b)=>a+b.w,0);for(const x of weighted){roll-=x.w;if(roll<0)return x.e.id;}return pool[0].id;
 }
