@@ -144,16 +144,16 @@ const scenes = [
 ];
 // Records belong to presidencies, independent of elections and policy effects.
 const papers = [
-  ['Oath register','The carbon copy already bears your signature. The ink on the original is still wet.','File the signed copy','Replace the carbon'],
+  ['Oath register','The carbon copy already bears your signature. The ink on the original is still wet.','Keep both sheets for comparison','Replace the signed carbon with a clean copy'],
   ['Radio transcript','A woman clears her throat on the state frequency. Six seconds later, the same sound comes from an empty chair.','Cut the dead air','Keep the full recording'],
   ['Cabinet photograph','The caption lists eighteen officials. A nineteenth reflection appears in the window, holding a ledger.','Leave the edges intact','Crop to the cabinet'],
   ['Survey office','A staircase beneath Parliament descends eleven floors on paper. The builders remember pouring only two.','Update the plans','Retain the survey'],
   ['Treasury receipt','An office on the eleventh floor below ground has paid its rent a century in advance. The coins carry your profile.','Return the coins','Seal the original envelope'],
-  ['Civil registry','The same witness signed every transfer of power. The pressure of her pen is identical, down to a tear in the paper.','Bind the pages together','Remove duplicate signatures'],
-  ['Weather station','A technician reports a second sunrise at 03.17. In the photograph, daylight stops at the border.','Recalibrate the exposure','Store the negative'],
+  ['Civil registry','The same witness signed every transfer of power. The pressure of her pen is identical, down to a tear in the paper.','Keep every signed page together','Remove duplicate signatures'],
+  ['Weather station','A technician reports a second sunrise at 03.17. In the photograph, daylight stops at the border.','Correct the photograph’s exposure','Store the negative'],
   ['Telephone exchange','A call from your office arrives while the line is disconnected. Your own voice asks, “How many of us have there been?”','Keep the tape','Erase the interference'],
   ['Print works','Tomorrow’s paper arrived with two front pages. Both announce the end of your presidency. They disagree on the cause.','Pulp the misprint','Preserve both editions'],
-  ['Transfer of custody','A woman in a high collar asks for the unaltered records. “When the last speech is over, leave the microphone on.”','Leave the channel open','End transmission']
+  ['Transfer of custody','A woman in a high collar asks for the unaltered records. “When the last speech is over, leave the microphone on.”','Leave the channel open and keep the full tape','End transmission']
 ];
 function paperCount(){
   return Math.min(papers.length,state.history.length+(state.inauguration?0:1));
@@ -192,9 +192,9 @@ function archive(index='endings'){
   const file=original=>{
    state.filings[index]=original;save();render();archive('clues');
   };
-  const keepFirst=![1,3,4,6,8].includes(index);
+  const keepFirst=firstIsOriginal(index);
   const status=state.filings[index];
-  box.append(node('h3','',title),node('p','',note),node('small','',status===undefined?'PENDING REVIEW':status?'ORIGINAL ON FILE':'AMENDED COPY ON FILE'));
+  box.append(node('h3','',title),node('p','',note),node('p','',clueContext[index]),node('small','',status===undefined?'PENDING REVIEW':status?'ORIGINAL ON FILE':'AMENDED COPY ON FILE'));
   if(!state.verdict)box.append(action(a,()=>file(keepFirst)),action(b,()=>file(!keepFirst)));
   box.append(action('All clues',()=>archive('clues'),'quiet'));
  }else if(tab==='clues'){
@@ -261,11 +261,43 @@ function renderTransmission(scene){
 }
 $('archive').onclick=()=>archive();
 
-const marginalia=['Signed in duplicate','Carrier signal · 6 seconds','Plate XIX','Sublevel XI','Rent prepaid · 100 years','Witness unchanged','Sunrise · 03.17','Line disconnected','Second edition','Channel open'];
-function margin(card){
-  const i=state.history.length;
-  if(i>=paperCount()||state.filings[i]!==undefined)return;
-  card.append(action(marginalia[i],()=>archive(i),'marginalia'));
+const clueContext=[
+ 'The clerk made the carbon copy before you signed the oath. She wants to replace it before anyone notices.',
+ 'The sound engineer can remove the pause, but the timing is the only evidence that the chair answered.',
+ 'The photographer offers to trim the print. The reflection lies just outside the official portrait.',
+ 'An architect wants the plans to match the building. Only the old survey shows where the missing stairs lead.',
+ 'The cashier wants to return the payment. The coins and the receipt are the only link to the room below Parliament.',
+ 'The registrar thinks a clerk copied the names by mistake. Investigators need every page to compare the marks.',
+ 'The station chief blames a faulty camera. The unedited negative could tell us where the light came from.',
+ 'The operator wants to clear the line. The tape is the only way to hear that voice again.',
+ 'The editor wants one official edition. Only by comparing both can we see which details changed.',
+ 'The archivist recognises the woman from the window. She needs a complete record of what happens after you leave office.'
+];
+const firstIsOriginal=i=>![1,3,4,6,8].includes(i);
+function activeClue(){
+ const i=state.history.length;
+ if(state.inauguration||state.verdict||state.transmission||i>=papers.length||state.filings[i]!==undefined)return -1;
+ // Do not separate a summons from the ambassador in an existing save.
+ return state.card==='summons'&&!state.ending ? -1 : i;
+}
+function renderClue(scene,i){
+ const [title,note,a,b]=papers[i];
+ const card=node('div','card clue-card');
+ card.append(node('div','kicker','NATIONAL ARCHIVE · CLUE '+(i+1)+' OF '+papers.length),
+   node('h2','',title),node('p','',note),node('p','',clueContext[i]));
+ const guide=node('div','clue-guide');
+ const count=papers.filter((_,n)=>state.filings[n]===true).length;
+ guide.append(node('strong','',count+' of 10 originals preserved'),
+   node('p','',i===0?'Each president uncovers one clue. Preserve all ten originals to unlock a secret transmission after ten presidencies.':'After ten presidencies, all ten originals unlock a secret transmission.'),
+   node('p','','You can revise your choice in Archive → Clues. No time passes.'));
+ const options=node('div','options');
+ function decide(original){
+  if(activeClue()!==i)return;
+  state.filings[i]=original;
+  save();render();
+ }
+ options.append(action(a,()=>decide(firstIsOriginal(i))),action(b,()=>decide(!firstIsOriginal(i))));
+ scene.append(card,guide,options);
 }
 function renderMoment(scene){
   const end=state.ending;
@@ -289,7 +321,7 @@ function renderMoment(scene){
     button.onclick=transmit;
   }
   card.append(button);
-  if(end)margin(card);
+
   scene.append(art,card);
 }
 function visitText(event){
@@ -306,6 +338,8 @@ function visitText(event){
 function render(){renderStats();const event=BY_ID[state.card];$('term').textContent=String(2147+Math.floor(state.month/12));$('date').textContent=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'][state.month%12]+' · '+(2147+Math.floor(state.month/12));$('tenure').textContent='IN OFFICE · '+(state.month-state.termStart)+' MONTHS';
 const scene=$('scene');scene.replaceChildren();
 if(state.transmission)return renderTransmission(scene);
+const clue=activeClue();
+if(clue>=0)return renderClue(scene,clue);
 if(state.ending||state.inauguration)return renderMoment(scene);
 scene.append(portrait(event));const card=node('div','card');card.append(node('div','kicker',event.kind),node('h2','',event.title),node('p','',visitText(event)));scene.append(card);
 if(state.lastEvent==='election'&&state.yearsWon)card.prepend(node('div','kicker',state.yearsWon<=3?'RE-ELECTED · HIGHER POLICY COSTS':'RE-ELECTED · NEW FOUR-YEAR TERM'));
@@ -314,7 +348,7 @@ if(state.stats.stability<35){
  const urgent=state.stats.stability<=20;
  card.append(node('p','unrest',urgent?'Riots have reached the capital. Further unrest could force you out.':'Unions are calling for strikes. Crowds are gathering outside parliament.'));
 }
-if(state.month-state.termStart===3*(state.history.length%4)&&state.card!=='first-days')margin(card);
+
 if(state.phase==='result'){advance();return}
 const options=node('div','options');event.choices.forEach((choice,index)=>{const b=node('button','choice',choice.text);b.addEventListener('click',()=>makeChoice(index));options.append(b);if(state.briefing){const p=node('div','effects');p.innerHTML=effectsString(roundEffects(event,choice));options.append(p)}});if(!state.briefing&&event.choices.length>1){const briefing=node('button','briefing','◈ INTELLIGENCE BRIEFING · REVEAL IMPACTS (AD DEMO)');briefing.addEventListener('click',()=>{state.briefing=true;save();render()});options.append(briefing)}scene.append(options)}
 function checkPowerImbalance(s,random=Math.random){const a=s.stats;const weak=[a.economy,a.environment,a.stability,a.popularity].filter(v=>v<=25).length;if(a.military<100||!weak){s.coupPressure=0;return false} s.coupPressure=(s.coupPressure||0)+1;const risk=Math.min(.85,.12*weak+.10*(s.coupPressure-1));if(random()<risk)return true;if(s.coupPressure===1){s.nextOverride='ultimatum'}return false}
@@ -468,6 +502,7 @@ $('help').addEventListener('click',()=>{
  $('modal-content').replaceChildren(node('h2','','How to Play'),
  node('p','','Stay in office as long as you can. A fuller icon means a higher level. Red warns you that a level is low.'),
  ...indicatorGuide(),
+ node('p','','After each of the first ten oaths, you decide what goes into the National Archive. Preserve all ten originals and complete ten presidencies to hear a secret transmission. Review your choices under Archive → Clues.'),
  node('p','','Crossed swords mean war, a falling graph means recession, a radiation sign means contamination and a broken heart means scandal. A downward chevron means the crisis drains that indicator this round. Resolve it in follow-up decisions.'),
  node('p','','Watch for strikes and riots. Severe unrest can trigger an uprising even if you are popular.'),
  node('p','','Policy decisions advance time by three months. Each re-election through the fourth term raises policy costs. Gains shrink slightly in terms two and three. Private visits take no time. People remember how you treat them.'),

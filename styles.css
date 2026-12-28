@@ -63,8 +63,8 @@ body,html{background:#090909}
 #records .quiet{margin-top:10px;font-size:12px;min-height:44px}
 .record{padding:14px 0;border-top:1px solid #393939}
 .record p{margin:5px 0}
-.record-link,.marginalia{display:block;background:none;border:0;padding:0;min-height:44px;color:#b9b6ae;cursor:pointer;text-align:left;font:italic 15px Georgia,serif}
-.marginalia{margin-left:auto;font:11px monospace;letter-spacing:.03em;color:#a6a39d}
+.record-link{display:block;background:none;border:0;padding:0;min-height:44px;color:#b9b6ae;cursor:pointer;text-align:left;font:italic 15px Georgia,serif}
+
 .ceremony p+p{margin-top:12px}
 @media(prefers-reduced-motion:no-preference){.moment.signal{animation:interference .85s ease-out}}
 @keyframes interference{0%{opacity:0}30%{filter:contrast(2.4);opacity:.5}52%{opacity:.3}100%{opacity:1;filter:contrast(1)}}
@@ -88,3 +88,7 @@ body,html{background:#090909}
 .archive-item{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;gap:8px;font-size:14px;padding:8px 0;border-bottom:1px solid #383838}
 .archive-item small{font:10px monospace;letter-spacing:.06em;color:#c5bdac}
 .archive-item:disabled{opacity:.62;cursor:default}
+.clue-card p+p{margin-top:14px}
+.clue-guide{border-block:1px solid #494949;margin:6px 5% 14px;padding:12px 0;color:#d4d3cf;font:14px/1.4 Georgia,serif}
+.clue-guide strong{color:#fff}
+.clue-guide p{margin:6px 0 0}
