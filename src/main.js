@@ -1,4 +1,4 @@
-import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0190';
+import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0192';
 import {register,track,textFor,legacy} from './legacy.js?v=0190';
 register(BY_ID);
 function appendLegacy(container,entry){
@@ -15,7 +15,17 @@ function load(){try{const data=JSON.parse(localStorage.getItem(KEY));if(data&&da
   return {...fresh(),...data,inauguration,stats:inauguration?{...INITIAL_STATS}:{...INITIAL_STATS,...data.stats}}
 }}catch{}return fresh()}
 let state=load();
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
+// Resolve the hidden cause and any intervention once, before the warning is playable.
+function prepareCar(){
+ if(state.card!=='drive-12'||state.ending||state.inauguration)return;
+ const h=residence();
+ if(h.car)return;
+ const danger=.15+(state.atWar ? .05 : 0)+(state.stats.stability<35 ? .05 : 0);
+ const roll=Math.random();
+ const cause=roll<danger?'attack':roll<danger+.50?'fault':'clear';
+ h.car={cause,rescue:cause==='attack'&&h.met.drive===0&&Math.random()<.75};
+}
+function save(){prepareCar();try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
 function node(tag,cls,text){const element=document.createElement(tag);if(cls)element.className=cls;if(text!==undefined)element.textContent=text;return element}
 const metricIcons={"economy":"<path d=\"M12 2v20M18 6H9a4 4 0 0 0 0 8h6a4 4 0 0 1 0 8H6\" transform=\"translate(0 -2)\"/>","environment":"<path d=\"M20 4C8 3 3 9 6 16s15 4 14-12ZM4 21l11-11\"/>","military":"<path d=\"M10 1h1v3h-3V3h2z M10 4h1v8q3-1 5-4l2 2q-3 4-7 5v1l3 1-1 2-3-1-1 2 2 4H6l2-6-2-2 1-8 2-2z\" fill=\"currentColor\" stroke=\"none\"/>","stability":"<path d=\"M3 8l9-5 9 5H3Zm2 3v7m5-7v7m4-7v7m5-7v7M3 21h18\"/>","popularity":"<circle cx=\"12\" cy=\"7\" r=\"3\"/><path d=\"M5 21v-3a7 7 0 0 1 14 0v3M3 13a3 3 0 0 1 3-3m15 3a3 3 0 0 0-3-3\"/>"};
 const WAR_COST=3;
@@ -140,7 +150,8 @@ const scenes = [
   null, // 7 belongs to the archive
   ['Assassination','The orchestra stops halfway through the anthem. By morning, the only thing left at your seat is a folded sash. The inquiry opens with the warning you dismissed.'],
   ['Impeachment','The clerk reads your refusal into the record. The final vote is carried by two seats. Before you reach the palace, the locks have been changed.'],
-  ['Peaceful Retirement','You watch the next inauguration from a bench by the lake. For the first time in years, the phone in your pocket stays silent.']
+  ['Peaceful Retirement','You watch the next inauguration from a bench by the lake. For the first time in years, the phone in your pocket stays silent.'],
+  ['Car Bomb Assassination','The motorcade turns onto Parliament Avenue. A blast shatters the windows of the assembly. At noon, the Speaker confirms your death. The inquiry begins with Leon Ward’s request for a different car.']
 ];
 // Records belong to presidencies, independent of elections and policy effects.
 const papers = [
@@ -167,7 +178,7 @@ function action(label,fn,cls='choice'){
   b.type='button'; b.onclick=fn; return b;
 }
 function endingId(end){
-  return !end?0:end.startsWith('Assassination')?8:end.startsWith('Impeachment')?9:end.startsWith('Peaceful retirement')?10:end.includes('coup')?1:end.includes('economy')?2:
+  return !end?0:end.startsWith('Car bomb')?11:end.startsWith('Assassination')?8:end.startsWith('Impeachment')?9:end.startsWith('Peaceful retirement')?10:end.includes('coup')?1:end.includes('economy')?2:
     end.includes('Environmental')?3:end.includes('uprising')?4:end.includes('confidence')?5:6;
 }
 const secretNames={preserve:'The Next Rehearsal',release:'The First Morning'};
@@ -217,8 +228,8 @@ function archive(index='endings'){
    box.append(row);
   }
  }else{
-  box.append(node('h3','',found.size+' / 9 endings discovered'));
-  for(const id of [1,2,3,4,5,6,8,9,10]){
+  box.append(node('h3','',found.size+' / 10 endings discovered'));
+  for(const id of [1,2,3,4,5,6,8,9,10,11]){
    const count=completed.filter(e=>endingId(e)===id).length;
    const row=node('div','archive-item');
    row.append(node('span','',count?scenes[id][0]:'Undiscovered'),node('small','',count?'× '+count:'LOCKED'));
@@ -304,7 +315,7 @@ function renderMoment(scene){
   const id=endingId(end);
   const [title,body]=scenes[id];
   const art=node('img','moment');
-  art.src=new URL(id===5?'../assets/scene-5-0190.webp':'../assets/scene-'+id+([0,1,4,5,6,8].includes(id)?'-0180.webp':'-080.webp'),import.meta.url).href;
+  art.src=new URL(id===11?'../assets/scene-11-0192.webp':id===5?'../assets/scene-5-0190.webp':'../assets/scene-'+id+([0,1,4,5,6,8].includes(id)?'-0180.webp':'-080.webp'),import.meta.url).href;
   art.alt='';
   const card=node('div','card ceremony');
   const months=state.month-state.termStart, years=Math.floor(months/12);
@@ -335,7 +346,7 @@ function visitText(event){
   if(!topic?.decision)return event.body;
   return '“I remember what you told me. ‘'+topic.decision+'’ You took me seriously then. Tonight I heard something I couldn’t explain, so I went straight to Varn.” The director confirms the plot was stopped before the toast.';
 }
-function render(){renderStats();const event=BY_ID[state.card];$('term').textContent=String(2147+Math.floor(state.month/12));$('date').textContent=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'][state.month%12]+' · '+(2147+Math.floor(state.month/12));$('tenure').textContent='IN OFFICE · '+(state.month-state.termStart)+' MONTHS';
+function render(){if(state.card==='drive-12'&&!state.house?.car)save();renderStats();const event=BY_ID[state.card];$('term').textContent=String(2147+Math.floor(state.month/12));$('date').textContent=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'][state.month%12]+' · '+(2147+Math.floor(state.month/12));$('tenure').textContent='IN OFFICE · '+(state.month-state.termStart)+' MONTHS';
 const scene=$('scene');scene.replaceChildren();
 if(state.transmission)return renderTransmission(scene);
 const clue=activeClue();
@@ -403,6 +414,11 @@ function recordVisit(id,index){
     state.pastVisits??=[];
     state.pastVisits.push(id);
     if(state.pastVisits.length>20)state.pastVisits.shift();
+    if(owner==='drive'&&id!=='drive-12'&&!state.seen.includes('drive-12')){
+      h.mail??=[];
+      h.mail.push({id:'drive-12',due:h.turn+3});
+    }
+    if(id==='drive-12')prepareCar();
     h.met[owner]=event.owner?(event.trust===index?0:1):index;
     if(event.owner){
       h.replies??={};
@@ -410,8 +426,14 @@ function recordVisit(id,index){
       h.mail??=[];
       if(id==='garden-0'&&index===0)h.mail.push({id:'rose',due:h.turn+3});
       if(id==='drive-12'){
-        const real=Math.random()<.58;
-        const report=real?(index===2?'stall':'fault'):(index===2?null:'clear');
+        const {cause,rescue}=h.car;
+        if(cause==='attack'){
+          if(index!==2)return 'car-averted';
+          if(rescue)return 'car-rescue';
+          state.ending='Car bomb assassination on Parliament Avenue.';
+          return;
+        }
+        const report=cause==='fault'?(index===2?'stall':'fault'):(index===2?null:'clear');
         if(report)h.mail.push({id:report,due:h.turn+2});
       }
     }
@@ -429,12 +451,12 @@ if(showLoss){
  }
 }
 for(const [key,difference]of Object.entries(effects)){state.stats[key]=clamp(state.stats[key]+difference)}state.flags=[...new Set([...state.flags,...(choice.flags||[])])];state.seen=[...new Set([...state.seen,event.id])];if(!event.privateVisit){state.choicesMade++;rememberChoice(state,choice);if(policyRound(event))track(state,event,choice,index,BY_ID)}
-if(event.privateVisit)recordVisit(event.id,index);
+const visitNext=event.privateVisit?recordVisit(event.id,index):null;
 if(['scandal','journalist'].includes(event.id)&&index===2&&!state.seen.includes('hearing')){
   const h=residence();h.hearing=h.turn+3;
 }
 if(choice.finale)state.ending=choice.finale+' · '+(2147+Math.floor(state.month/12));
-state.lastEffects=effects;state.lastResult=choice.result||'Your decision has been recorded.';state.lastEvent=event.id;state.nextOverride=choice.next==='first-days'?null:(choice.next||null);state.phase='result';state.briefing=false;
+state.lastEffects=effects;state.lastResult=choice.result||'Your decision has been recorded.';state.lastEvent=event.id;state.nextOverride=visitNext||(choice.next==='first-days'?null:(choice.next||null));state.phase='result';state.briefing=false;
 if(choice.election){state.electionsHeld=[...new Set([...(state.electionsHeld||[]),state.month])];if(state.stats.popularity<49){state.ending='You lost the general election after '+(state.month-state.termStart)+' months in office. The voters chose a different future.'}else{state.yearsWon++;state.lastResult='You win another mandate. The country has chosen to trust you again.';state.stats.popularity=clamp(state.stats.popularity-8)}}
 if(!state.ending&&!choice.election){if(!event.privateVisit&&checkPowerImbalance(state))state.ending='Senior officers seized control in a military coup amid national crisis.';else if(state.stats.military<=5)state.ending='A coalition of senior officers seized control in a military coup after '+(state.month-state.termStart)+' months in office.';else if(state.stats.economy<=5)state.ending='The economy collapsed. Mass demonstrations brought down your government after '+(state.month-state.termStart)+' months.';else if(state.stats.environment<=5)state.ending='Environmental catastrophe made Valdoria increasingly uninhabitable. Your government could not survive the crisis.';else if(state.stats.stability<=5)state.ending='A nationwide uprising forced your government to resign after '+(state.month-state.termStart)+' months.';else if(state.stats.popularity<=5)state.ending='Public support evaporated and your coalition withdrew its confidence after '+(state.month-state.termStart)+' months.'}
 if(state.ending){save();render()}else advance()}

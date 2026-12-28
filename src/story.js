@@ -121,7 +121,7 @@ const visits=[
 ["garage","A Drawer of Spares","“The garage across town is closing. We could buy their stock for a fraction of its value.”",["Buy the lot.","Take only what fits.","Leave it for another buyer."],1,5],
 ["garage","The Battery Cart","“The grounds crew have been pushing a dead electric cart uphill for weeks. I could rebuild the battery.”",["Scrap the cart.","Order a replacement.","Give her workshop time."],2,0],
 ["garage","The Radio Dial","“The old limousine radio only picks up the opera. Do you want me to fix it?”",["Please do.","Leave it alone.","What’s playing tonight?"],null,0],
-["drive","A Rattle at Forty","“The car looks immaculate, but the steering shakes at forty. I’d rather we took the spare tomorrow.”",["Replace the car.","Book an inspection and take the spare.","Keep the usual car."],1,10],
+["drive","A Rattle at Forty","“There’s a rattle under your seat at forty. The car was signed off yesterday, but I wouldn’t put you in it until someone checks. Can we take the spare?”",["Replace the car.","Book an inspection and take the spare.","Keep the usual car."],1,10],
 ["drive","A Stop at the School","“Our convoy blocks the school gates most mornings. Could we leave ten minutes earlier?”",["Keep the timetable.","Leave earlier.","Take the river road."],1,0],
 ["drive","The Motor Pool","“The hospital needs drivers this weekend. Half our pool is sitting idle.”",["Offer the spare drivers.","Offer just one car.","Keep everyone on call."],0,0],
 ["drive","The Back Seat","“There’s a coin down the back of your seat. Heads or tails, President?”",["Heads.","Tails.","Keep it for luck."],null,0],
@@ -138,6 +138,9 @@ visits.forEach(([owner,title,body,options,trust,cost],i)=>{
   EVENTS.push({...personal(owner+'-'+i,{speaker,role,initials},title,body,choices),owner,trust});
 });
 const callbacks=[
+ ['drive','car-averted','The Spare Car','“We were halfway to the summit when Varn called. They found a bomb in the car we left behind. The press are asking why we changed vehicles.”','Tell the country what happened.',{popularity:6,stability:-4},'Keep the investigation confidential.',{stability:4,popularity:-3}],
+ ['drive','car-rescue','A Driver’s Refusal','“I know you ordered the usual car. You trusted my judgement once, so I took a chance and brought the spare. The police just confirmed there was a bomb in the other car.”','Thank Leon in front of the press.',{popularity:7,stability:-3},'Thank him privately and protect his identity.',{stability:5}],
+
  ['garden','rose','A Cutting for Home','“The ambassador recognised the rose. She has asked to take a cutting home, along with an invitation for our horticultural students.”','Fund the exchange.',{economy:-6,environment:10,popularity:6},'Send the cutting with a note.'],
  ['drive','fault','The Workshop Report','“You were right to keep the car off the road. The workshop found a fault. They can fix it by Friday if we lend them two mechanics.”','Send the mechanics.',{economy:-4,stability:6},'Keep the spare until next week.'],
  ['drive','clear','A Loose Thermos','“You’ll laugh. The car passed every test. It was my old thermos rattling under the seat. The garage wants to know if we still need the replacement.”','Keep a second vehicle on reserve.',{economy:-5,stability:4},'Return the extra car.'],
