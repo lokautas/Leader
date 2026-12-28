@@ -92,3 +92,41 @@ body,html{background:#090909}
 .clue-guide{border-block:1px solid #494949;margin:6px 5% 14px;padding:12px 0;color:#d4d3cf;font:14px/1.4 Georgia,serif}
 .clue-guide strong{color:#fff}
 .clue-guide p{margin:6px 0 0}
+[hidden]{display:none!important}
+.app.home{align-items:center;justify-content:center;text-align:center;padding:clamp(22px,6vh,60px) 7% 24px;background:radial-gradient(ellipse at 50% 20%,#2b2b2b,#101010 60%,#090909)}
+.front{margin:auto 0 24px}
+.imprint,.home small{color:#c9c7c1;letter-spacing:.21em;font:11px/1.5 system-ui;letter-spacing:.21em}
+.seal-home{display:block;width:clamp(76px,15vh,146px);margin:18px auto;filter:grayscale(1)}
+.home h1{margin:0;color:#f6f3eb;font:normal clamp(40px,12vw,66px)/.99 Georgia,serif;letter-spacing:-.03em;text-transform:uppercase}
+.home p{font:italic 17px/1.45 Georgia,serif;color:#ccc}
+.home nav{width:min(100%,360px);display:grid;gap:10px;margin-bottom:auto}
+.home button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:9px 14px;background:#1f1f1f;border:1px solid #676767;color:#f8f6f1;cursor:pointer;font:18px Georgia,serif}
+.home #resume,.home #resume[hidden]+#new{background:#eeeae2;color:#151515}
+.home small{margin-top:24px}
+#access{width:min(92vw,440px);padding:20px;max-height:90dvh;overflow:auto}
+#access label{display:flex;gap:12px;min-height:52px;align-items:center;border-top:1px solid #555;font-size:16px;cursor:pointer}
+#access input{flex:none;width:24px;height:24px;accent-color:#eee}
+#access p{font-size:16px}
+#levels-text{display:grid;gap:6px;padding:10px 5%;font:15px/1.4 system-ui;color:#eee}
+#listen{width:90%;margin:8px auto}
+.bottom{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.bottom .quiet{font-size:14px;color:#ddd;min-height:48px}
+button:focus-visible,input:focus-visible{outline:3px solid #ffdc84;outline-offset:3px}
+#scene:focus{outline:none}
+.large :is(.card p,.options button,.choice,.home button,dialog p,dialog label,.clue-guide,.archive-item,#levels-text,.bottom .quiet,.briefing,.legacy p){font-size:21px!important;line-height:1.55;overflow-wrap:anywhere}
+.large :is(button,#access label){min-height:58px!important;height:auto}
+.large :is(.kicker,.archive-tab,.archive-item small,.timeline,.guide-row strong,.masthead small,.eyebrow){font-size:15px!important;white-space:normal;flex-wrap:wrap}
+.large .bottom,.large .archive-nav{display:grid;grid-template-columns:1fr}
+.contrast :is(.app,dialog,.card,.clue-guide,button,.archive-item,.timeline,.masthead,#levels-text,.options .choice){background:#000!important;color:#fff!important;border-color:#fff!important}
+.contrast :is(p,h1,h2,h3,small,.kicker,.term,.eyebrow,.choice:before,.status .war-mark){color:white!important;background-color:black!important}
+.contrast button{border:2px solid white!important}
+.contrast :is(#resume,#new,.primary,.archive-tab[aria-pressed=true]){background:white!important;color:black!important}
+.still *,.still *::before,.still *::after{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.large .masthead{flex-wrap:wrap}
+.large .masthead small{position:static;display:block}
+.large .masthead>div{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.large .portrait-caption span{font-size:15px!important}
+.large .timeline{height:auto;gap:6px}
+.large .archive-item{flex-wrap:wrap}
+.large .home button{font-size:23px}
