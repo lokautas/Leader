@@ -161,3 +161,12 @@ body:not(.contrast) .app.home{
 .scene .archive-prompt{width:90%;margin:8px 5%;font:16px/1.35 Georgia,serif;text-align:left;border-left:3px solid #eee6d4;padding:10px 14px}
 .clue-card .recovered{border-left:2px solid #cec3a8;padding-left:12px;margin:0 0 16px;font-style:italic}
 .options .defer{font:16px Georgia,serif;color:#ece9df;min-height:48px;text-decoration:underline}
+.dispatch{margin:0;width:100%;aspect-ratio:3/2;overflow:hidden;background:#171717}
+.dispatch-art{display:block;width:100%;height:100%;object-fit:cover}
+.dispatch-fallback{margin:12% 6%;font:italic 1.15rem/1.45 Georgia,serif}
+.scene .emergency{border-top:3px double #bdbab1}
+.emergency .kicker{color:#f4efe3;letter-spacing:.11em;line-height:1.55}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.still) .dispatch-art{animation:bulletin .75s ease-out both}
+}
+@keyframes bulletin{from{opacity:.55;transform:scale(1.035)}to{opacity:1;transform:scale(1)}}
