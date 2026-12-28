@@ -22,8 +22,24 @@ export function audioSettings(prefs){
  sync();
 }
 export function narration(active){reading=active;sync()}
+let alarmContext;
+function emergencyAlarm(){
+ const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;
+ try{
+ alarmContext??=new C();const ctx=alarmContext;ctx.resume().catch(()=>{});
+ const start=ctx.currentTime;
+ for(let i=0;i<3;i++){
+ const osc=ctx.createOscillator(),gain=ctx.createGain(),t=start+i*.29;
+ osc.type='triangle';osc.frequency.setValueAtTime(520,t);osc.frequency.linearRampToValueAtTime(880,t+.16);
+ gain.gain.setValueAtTime(.001,t);gain.gain.linearRampToValueAtTime(.14,t+.025);gain.gain.exponentialRampToValueAtTime(.001,t+.23);
+ osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.24);
+ }
+ return true;
+ }catch{return false;}
+}
 export function cue(name){
  if(!effects||reading||suspended)return;
+ if(name==='alert'&&emergencyAlarm())return;
  const a=clip(name);
  a.currentTime=0;
  a.play().catch(()=>{});

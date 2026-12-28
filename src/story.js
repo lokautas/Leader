@@ -250,6 +250,14 @@ crisis('popularity','Karel',['The Palace Ledger','Last winter your office paid r
  option('Publish the accounts.',{popularity:6,stability:-7}),option('Pay for an audit.',{economy:-6,popularity:4}),option('Defend the chief of staff.',{popularity:-6,stability:6})],[
  ['Dismiss the chief and release the evidence.',{popularity:11,stability:-7}],['Appoint a prosecutor and repay the families.',{economy:-10,popularity:9}],['Postpone testimony and keep the office intact.',{stability:7,popularity:-3}]]);
 EVENTS.find(e=>e.id==='clock-demand').privateVisit=true;
+special("critical-economy","Voss","The Last Reserve","The treasury cannot cover essential services next month.",[{"text":"Secure emergency credit.","effects":{"economy":20,"popularity":-12}},{"text":"Suspend nonessential spending.","effects":{"economy":15,"stability":-12}},{"text":"Wait for revenues to recover.","effects":{"economy":-15}}],{critical:"economy"});
+special("critical-military","Ruden","The Last Loyal Units","The armed forces warn that their remaining support is exhausted.",[{"text":"Fund emergency readiness.","effects":{"military":20,"economy":-13}},{"text":"Negotiate a temporary defence agreement.","effects":{"military":15,"popularity":-10}},{"text":"Refuse additional support.","effects":{"military":-15}}],{critical:"military"});
+special("critical-environment","Orne","Beyond the Safety Limit","Scientists warn that irreversible environmental damage is imminent.",[{"text":"Fund emergency restoration.","effects":{"environment":20,"economy":-13}},{"text":"Suspend the worst polluters.","effects":{"environment":15,"stability":-10}},{"text":"Delay intervention.","effects":{"environment":-15}}],{critical:"environment"});
+special("critical-stability","Bell","The Capital Stands Still","Essential services have stopped and the streets are filling with protesters.",[{"text":"Negotiate emergency concessions.","effects":{"stability":20,"economy":-13}},{"text":"Offer a national unity agreement.","effects":{"stability":15,"popularity":-10}},{"text":"Ignore the demands.","effects":{"stability":-15}}],{critical:"stability"});
+special("critical-popularity","Voss","The Final Majority","Coalition partners will withdraw support unless you act now.",[{"text":"Fund immediate public relief.","effects":{"popularity":20,"economy":-13}},{"text":"Replace senior officials.","effects":{"popularity":15,"stability":-10}},{"text":"Reject their demands.","effects":{"popularity":-15}}],{critical:"popularity"});
+special("war-mobilize","Ruden","The Emergency Mobilization","The frontier is under attack. The cabinet needs a decision on reserve forces.",[{"text":"Authorize reserve mobilization.","effects":{"military":12,"economy":-10}},{"text":"Limit the call-up.","effects":{"military":5,"popularity":-4}},{"text":"Prioritize civilian protection.","effects":{"military":-5,"popularity":8}}],{urgent:true});
+special("war-supply","Ruden","The Supply Shortage","Military supplies are running low and civilian transport is already stretched.",[{"text":"Fund emergency supplies.","effects":{"military":12,"economy":-10}},{"text":"Request allied assistance.","effects":{"military":7,"popularity":-5}},{"text":"Preserve civilian supplies.","effects":{"military":-6,"stability":6}}],{urgent:true});
+special("war-civilians","Rey","The Evacuation","Families are leaving the frontier. Local authorities need transport and shelter.",[{"text":"Fund civilian evacuation.","effects":{"economy":-9,"popularity":9}},{"text":"Assign military transport.","effects":{"military":-8,"stability":8}},{"text":"Ask municipalities to manage.","effects":{"popularity":-7,"economy":4}}],{urgent:true});
 export const BY_ID=Object.fromEntries(EVENTS.map(e=>[e.id,e]));
 BY_ID.war.choices[2].endsWar=true;
 BY_ID['peace-deal'].choices[0].endsWar=true;
@@ -295,7 +303,22 @@ export function freshPool(pool,recent=[]){
  const fresh=pool.filter(e=>!recent.includes(e.id));
  return fresh.length?fresh:pool;
 }
+export function urgentNext(state){
+ const low=Object.keys(INITIAL_STATS).filter(k=>state.stats[k]<=15).sort((a,b)=>state.stats[a]-state.stats[b]);
+ if(low.length)return 'critical-'+low[0];
+ const immigration=state.pending?.find(p=>['shelters','quay','convoy'].includes(p.id));
+ if(immigration){state.pending=state.pending.filter(p=>p!==immigration);return immigration.id;}
+ if(state.atWar){
+ const sequence=['war-mobilize','war-supply','war-civilians','truce','war-cost','peace-deal'];
+ const id=sequence.find(id=>!state.seen.includes(id));
+ return id|| (state.lastEvent==='peace-deal'?'war-supply':'peace-deal');
+ }
+ const active=Object.keys(state.crises||{});
+ if(active.length)return active[0]+'-resolve';
+ return null;
+}
 export function chooseNext(state){
+ const urgent=urgentNext(state);if(urgent)return urgent;
 
  state.pending??=[];
  const due=state.pending.filter(p=>p.due<=state.choicesMade&&!(p.id==='boom-year'&&state.crises?.economy)&&!(p.id==='honours'&&state.atWar)&&(p.repeat||!state.seen.includes(p.id)));

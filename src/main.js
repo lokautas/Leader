@@ -1,5 +1,5 @@
-import {audioSettings,narration,cue} from './sound.js?v=0201';
-import{INITIAL_STATS,METRICS,BY_ID,freshPool,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0210';
+import {audioSettings,narration,cue} from './sound.js?v=0220';
+import{INITIAL_STATS,METRICS,BY_ID,freshPool,chooseNext,urgentNext,clamp,rememberChoice,staff}from './story.js?v=0220';
 import {register,track,textFor,legacy} from './legacy.js?v=0190';
 register(BY_ID);
 function appendLegacy(container,entry){
@@ -64,7 +64,7 @@ const warPolicy=new Set(['war','war-cost','peace-deal','deadline','truce']);
 const crisisPolicy=new Set(['arrivals','shelters','quay','convoy','storm','strike-escalation','protests']);
 function impact(event){
  if(warPolicy.has(event.id))return 1.30;
- if(event.starts||event.review||crisisPolicy.has(event.id))return 1.25;
+ if(event.starts||event.review||event.critical||event.urgent||crisisPolicy.has(event.id))return 1.25;
  return majorPolicy.has(event.id)?1.15:1;
 }
 function policyEffects(event,choice){
@@ -362,6 +362,7 @@ function activeClue(){
  const current=state.history.length;
  if(state.inauguration||state.verdict||state.transmission)return -1;
  if(state.card==='summons'&&!state.ending)return -1;
+ if(!state.ending&&(BY_ID[state.card].critical||BY_ID[state.card].urgent||state.atWar||Object.keys(state.crises||{}).length||dispatches[state.card]))return -1;
  if(current<papers.length&&state.filings[current]===undefined)return current;
  const event=BY_ID[state.card];
  if(state.ending||event.privateVisit||event.starts||event.review||warPolicy.has(event.id)||
@@ -579,7 +580,7 @@ function makeChoice(index){
  const before={...state.stats};
  resolveChoice(index);
  const next=BY_ID[state.card];
- cue(state.ending?'ending':dispatches[next.id]?'alert':'decision');
+ cue(state.ending?'ending':(dispatches[next.id]||next.critical||next.urgent)?'alert':'decision');
  for(const line of $('status').children){
   const key=line.dataset.meter;
   const delta=state.stats[key]-before[key];
@@ -617,7 +618,7 @@ if(['scandal','journalist'].includes(event.id)&&index===2&&!state.seen.includes(
 if(choice.finale)state.ending=choice.finale+' · '+(2147+Math.floor(state.month/12));
 state.lastEffects=effects;state.lastResult=choice.result||'Your decision has been recorded.';state.lastEvent=event.id;state.nextOverride=visitNext||(choice.next==='first-days'?null:(choice.next||null));state.phase='result';state.briefing=false;
 if(choice.election){state.electionsHeld=[...new Set([...(state.electionsHeld||[]),state.month])];if(state.stats.popularity<49){state.ending='You lost the general election after '+(state.month-state.termStart)+' months in office. The voters chose a different future.'}else{state.yearsWon++;state.lastResult='You win another mandate. The country has chosen to trust you again.';state.stats.popularity=clamp(state.stats.popularity-8)}}
-if(!state.ending&&!choice.election){if(!event.privateVisit&&checkPowerImbalance(state))state.ending='Senior officers seized control in a military coup amid national crisis.';else if(state.stats.military<=5)state.ending='A coalition of senior officers seized control in a military coup after '+(state.month-state.termStart)+' months in office.';else if(state.stats.economy<=5)state.ending='The economy collapsed. Mass demonstrations brought down your government after '+(state.month-state.termStart)+' months.';else if(state.stats.environment<=5)state.ending='Environmental catastrophe made Valdoria increasingly uninhabitable. Your government could not survive the crisis.';else if(state.stats.stability<=5)state.ending='A nationwide uprising forced your government to resign after '+(state.month-state.termStart)+' months.';else if(state.stats.popularity<=5)state.ending='Public support evaporated and your coalition withdrew its confidence after '+(state.month-state.termStart)+' months.'}
+if(!state.ending){if(!event.privateVisit&&checkPowerImbalance(state))state.ending='Senior officers seized control in a military coup amid national crisis.';else if(state.stats.military<=5)state.ending='A coalition of senior officers seized control in a military coup after '+(state.month-state.termStart)+' months in office.';else if(state.stats.economy<=5)state.ending='The economy collapsed. Mass demonstrations brought down your government after '+(state.month-state.termStart)+' months.';else if(state.stats.environment<=5)state.ending='Environmental catastrophe made Valdoria increasingly uninhabitable. Your government could not survive the crisis.';else if(state.stats.stability<=5)state.ending='A nationwide uprising forced your government to resign after '+(state.month-state.termStart)+' months.';else if(state.stats.popularity<=5)state.ending='Public support evaporated and your coalition withdrew its confidence after '+(state.month-state.termStart)+' months.'}
 if(state.ending){
  const key=({1:'military',2:'economy',3:'environment',5:'popularity'})[endingId(state.ending)];
  state.lossRecord={decision:choice.text,drain:drains.includes(key)&&state.stats[key]<=5?key:null};
@@ -643,10 +644,10 @@ if(elapsed>=48*(state.yearsWon+1)&&prior!=='election'){
   state.afterElection=next;
   state.card='election';
 }else{
-  state.card=next||state.afterElection||chooseNext(state);
+  state.card=urgentNext(state)||next||state.afterElection||chooseNext(state);
   state.afterElection=null;
 }
-if(policy)scheduleVisit();
+if(policy&&!BY_ID[state.card].critical&&!BY_ID[state.card].urgent&&!state.atWar&&!Object.keys(state.crises||{}).length&&!['war','arrivals','shelters','quay','convoy'].includes(state.card))scheduleVisit();
 save();render()}
 function beginPresidency(){
  state.flags=[];state.pending=[];state.choicesMade=0;state.seen=[];state.nextOverride=null;state.afterElection=null;state.house=null;
