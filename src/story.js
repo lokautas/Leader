@@ -188,11 +188,28 @@ function special(id,person,title,body,choices,extra={}){
  const {speaker,role}=typeof person==='string'?EVENTS.find(e=>e.speaker.endsWith(person)):person;
  EVENTS.push({id,speaker,role,title,body,choices,special:true,kind:person===envoy?'FOREIGN DELEGATION':'NATIONAL CRISIS',...extra});
 }
+// Each admission policy leads to a different decision after two more turns.
+special('arrivals','Rey','The Night Crossing','“Four thousand people fled the fighting across the river. The last ferry leaves in an hour. What do I tell the captain?”',[
+ option('Bring everyone across. Open the schools as shelters.',{economy:-9,popularity:6}),
+ option('Send army medics to screen arrivals at the quay.',{military:-7,economy:-3,popularity:4}),
+ option('Close the crossing and send supplies upriver.',{economy:-4,popularity:-6,military:5})]);
+special('shelters','Rey','Monday Morning','“You opened the schools to families from across the river. Tomorrow the children go back to class. Where can the families sleep tonight?”',[
+ option('Rent vacant flats for six months.',{economy:-10,popularity:10}),
+ option('Open the reserve barracks.',{military:-8,popularity:6}),
+ option('Ask towns to find volunteer hosts.',{economy:3,popularity:-5})]);
+special('quay','Rey','The Last Ambulance','“You sent army medics to the quay. They cleared most families, but the field hospital is full and three boats are still waiting.”',[
+ option('Charter a hospital train.',{economy:-8,military:5,popularity:4}),
+ option('Extend the deployment by a month.',{military:-7,popularity:7}),
+ option('Give priority to urgent cases and recall the unit.',{military:6,popularity:-6})]);
+special('convoy','Rey','The Far Bank','“You closed the crossing and sent supplies upriver. The convoy is stranded at a washed-out bridge. The drivers can see the camp from here.”',[
+ option('Send engineers to rebuild the bridge.',{military:-8,popularity:7}),
+ option('Reopen the ferry for families.',{economy:-8,popularity:8}),
+ option('Recall the convoy.',{military:5,popularity:-8})]);
 special('rail-pass',envoy,'The Midnight Train','“Our freight trains come back empty. Let us carry Valdorian grain north at half the usual tariff. We want our own inspectors at your stations.”',[
  option('Sign the agreement.',{economy:12,military:-6},1),
  option('Offer joint inspections.',{economy:6,popularity:-3},1),
  option('Keep the stations under our control.',{military:6,economy:-4},-1)]);
-special('summons',envoy,'The Missing Patrol','“My men crossed a river that moved six hundred yards in the spring floods. Shall we send surveyors before either of us sends soldiers?”',[
+special('summons',envoy,'The Missing Patrol','“You summoned me over the patrol, President. My men crossed a river that moved six hundred yards in the spring floods. Shall we send surveyors before either of us sends soldiers?”',[
  option('Commission a joint survey.',{economy:-6,popularity:6},2),
  option('Demand a public apology.',{popularity:7,military:-3},-1),
  option('Close the crossing.',{economy:-9,military:8},-2)]);
@@ -263,6 +280,8 @@ function specialNext(s){
    if(draw<0)return key+'-start';
   }
  }
+ if(size+Number(warPending)<2 && s.choicesMade>=3 && !s.seen.includes('arrivals') &&
+    Math.random()<(s.atWar ? .09 : .035))return 'arrivals';
  if(!s.atWar&&!warPending&&Math.random()<.10){
   const ids=['rail-pass','pact','protest-note'].filter(id=>!s.seen.includes(id));
   if(ids.length)return ids[Math.floor(Math.random()*ids.length)];

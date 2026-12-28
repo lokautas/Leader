@@ -25,7 +25,10 @@ const positions={
 };
 const identity={audit:'RRM',journalist:'RRM',scandal:'RRM',border:'MDD',pact:'DDM',war:'MDD','peace-deal':'DM',trade:'DDP',peace:'DDM',reserve:'MMP',budget:'BPRM',schools:'RRP',hospital:'PPB',rail:'BRB',veterans:'PRB',solar:'RBB',farms:'BRP',water:'RRB',forest:'RPP',load:'PBD','general-power':'MR',security:'DMM',deadline:'DDM',truce:'DDM',storm:'PPB',silo:'PBM',night:'MPB',bridge:'RMB',power:'BDP'};
 const titles={R:'The Reformer',P:'The People’s President',M:'The Strongman',D:'The Diplomat',B:'The Builder'};
+const topics={budget:'the state budget',creditors:'the debt negotiations','war-cost':'wartime spending',reserve:'the army reserve',veterans:'veterans’ benefits',war:'the invasion','first-days':'your first cabinet meeting','general-power':'military procurement',bridge:'the bridge',smoke:'air pollution',power:'electricity supplies',load:'industrial power use',border:'the border patrol',trade:'access to foreign ports',peace:'the regional treaty','peace-deal':'the ceasefire',night:'night shifts',security:'national security',audit:'the audit',harbour:'the harbour',rail:'regional rail service',schools:'student scholarships',hospital:'hospital funding',solar:'solar power',water:'river cleanup',farms:'farm support',forest:'forest protection'};
+let oldFiles;
 export function register(book){
+ oldFiles=new Map(Object.keys(topics).map(id=>[book[id].title,topics[id]]));
  function add(id,base,title,body,choices,kind='NATIONAL MILESTONE'){
   const {speaker,role}=book[base];
   book[id]={id,speaker,role,title,body,choices,kind,special:true};
@@ -35,7 +38,7 @@ export function register(book){
    pick('Expand the programme nationwide.',{economy:-6,popularity:12},'R',award+' nationwide'),
    pick('Honour the local team at a public ceremony.',{popularity:7,stability:4},'P',award),
    pick('Share the results with our neighbours.',{economy:6,popularity:3},'D',award)]);
-  add('debt-'+id,id,'The second petition','“When we met over ‘'+book[id].title+'’, you held back. The same delegation has returned. This time they have brought a petition signed by twelve mayors.”',[
+  add('debt-'+id,id,'The second petition','“The delegation is back. This time they have brought a petition signed by twelve mayors.”',[
    pick('Reopen the proposal with local oversight.',{economy:-7,popularity:8},'R','Twelve mayors secured a second hearing'),
    pick('Stand by the original decision.',{economy:5,popularity:-8},'B'),
    pick('Put the question to a public vote.',{stability:-5,popularity:4},'P')],'AN OLD DECISION');
@@ -88,13 +91,13 @@ export function track(s,e,c,i,book){
   r.people[name]=value;
   if(!r.returning && !e.id.startsWith('request-')){
    r.returning=name;
-   r.notes['request-'+name]=e.title;
+   r.notes['request-'+name]={decision:c.text,topic:topics[e.id]||sponsors[name]?.[1]};
    later('request-'+name,4);
   }
   if(Math.abs(value)>=2){
    s.pending=s.pending.filter(p=>p.id!=='request-'+name);
    const id=(value>0?'ally-':'rival-')+name;
-   r.notes[id]??=e.title;
+   r.notes[id]??={decision:c.text,topic:topics[e.id]||sponsors[name]?.[1]};
    later(id,2);
   }
  }
@@ -103,6 +106,7 @@ export function track(s,e,c,i,book){
   const supported=e.id==='farms'?i===1:i===0||(['schools','rail','hospital'].includes(e.id)&&i===1);
   const id=(supported?'fruit-':'debt-')+e.id;
   r.projects[e.id]=id;
+  r.notes[id]={decision:c.text,topic:topics[e.id]||sponsors[name]?.[1]};
   later(id,8);
  }
  if(s.choicesMade>=3&&!s.seen.includes('jubilee')&&Math.random()<.20)later('jubilee',2);
@@ -110,9 +114,10 @@ export function track(s,e,c,i,book){
  if((s.pact||s.rapport>=2)&&!s.atWar)later('honours',2);
 }
 export function textFor(s,e){
- if(e.id==='inheritance')return '“Your predecessor left a file on my desk marked ‘'+s.inherited+'’. Shall I keep the funding in place?”';
+ if(e.id==='inheritance')return '“Your predecessor left this on my desk. ‘'+(oldFiles.get(s.inherited)||s.inherited)+'’ Shall I keep the funding in place?”';
  const note=s.record?.notes[e.id];
- if(note)return '“I remember your decision on ‘'+note+'’.” '+e.body;
+ if(note?.decision)return 'On '+note.topic+', you gave the order “'+note.decision+'” '+e.body;
+ if(e.id.startsWith('debt-'))return 'The mayors want you to reconsider your decision on '+topics[e.id.slice(5)]+'. '+e.body;
  const score=s.record?.people[e.speaker.split(' ').pop()];
  if(positions[e.id]&&score)return (score>0?'A private note accompanies the proposal. “I know I can count on you.” ':'A copy has already gone to the opposition. ')+e.body;
 }
@@ -120,7 +125,7 @@ export function legacy(s,book){
  const r=record(s), ranking=Object.entries(r.styles).sort((a,b)=>b[1]-a[1]);
  const title=!ranking.length?'A Brief Mandate':ranking[0][1]===ranking[1]?.[1]?'The Pragmatist':titles[ranking[0][0]];
  const people=Object.entries(r.people).filter(([,v])=>v).map(([k,v])=>k+(v>0?' backed you':' opposed you'));
- const pending=Object.values(r.projects).filter(id=>!s.seen.includes(id)).map(id=>book[id.slice(id.indexOf('-')+1)].title);
+ const pending=Object.values(r.projects).filter(id=>!s.seen.includes(id)).map(id=>r.notes[id]?.decision ? r.notes[id].topic+' — '+r.notes[id].decision : topics[id.slice(id.indexOf('-')+1)]);
  const file=pending[0]||r.awards.at(-1)||s.inherited;
  return {title,file,lines:[...r.awards.slice(-4),people.join(' · '),pending.length?'Unfinished business — '+pending.join(', '):'',file?'Passed to the next cabinet — '+file:''].filter(Boolean)};
 }

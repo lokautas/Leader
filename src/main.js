@@ -1,5 +1,5 @@
-import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0160';
-import {register,track,textFor,legacy} from './legacy.js?v=0160';
+import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0190';
+import {register,track,textFor,legacy} from './legacy.js?v=0190';
 register(BY_ID);
 function appendLegacy(container,entry){
  if(!entry)return;
@@ -67,6 +67,9 @@ function developments(event,choice,index){
  if(key && state.crises[key])state.pending.push({id:key+'-resolve',due:state.choicesMade+3,repeat:true});
  if(choice.rapport)state.rapport=Math.max(-3,Math.min(3,(state.rapport||0)+choice.rapport));
  if(choice.pact)state.pact=true;
+ if(event.id==='arrivals'){
+  state.pending.push({id:['shelters','quay','convoy'][index],due:state.choicesMade+3});
+ }
  if(event.id==='border'){
   if(index===1)state.summoned=true;
   if(index===2)state.rapport=Math.min(3,(state.rapport||0)+1);
@@ -269,7 +272,7 @@ function renderMoment(scene){
   const id=endingId(end);
   const [title,body]=scenes[id];
   const art=node('img','moment');
-  art.src=new URL('../assets/scene-'+id+([0,1,4,5,6,8].includes(id)?'-0180.webp':'-080.webp'),import.meta.url).href;
+  art.src=new URL(id===5?'../assets/scene-5-0190.webp':'../assets/scene-'+id+([0,1,4,5,6,8].includes(id)?'-0180.webp':'-080.webp'),import.meta.url).href;
   art.alt='';
   const card=node('div','card ceremony');
   const months=state.month-state.termStart, years=Math.floor(months/12);
@@ -297,8 +300,8 @@ function visitText(event){
  }
   if(!event.id.endsWith('-return'))return event.body;
   const topic=state.house?.replies?.[event.id.slice(0,-7)];
-  if(!topic)return event.body;
-  return '“Do you remember ‘'+topic+'’? You took me seriously then. Tonight I heard something I couldn’t explain, so I went straight to Varn.” The director confirms the plot was stopped before the toast.';
+  if(!topic?.decision)return event.body;
+  return '“I remember what you told me. ‘'+topic.decision+'’ You took me seriously then. Tonight I heard something I couldn’t explain, so I went straight to Varn.” The director confirms the plot was stopped before the toast.';
 }
 function render(){renderStats();const event=BY_ID[state.card];$('term').textContent=String(2147+Math.floor(state.month/12));$('date').textContent=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'][state.month%12]+' · '+(2147+Math.floor(state.month/12));$('tenure').textContent='IN OFFICE · '+(state.month-state.termStart)+' MONTHS';
 const scene=$('scene');scene.replaceChildren();
@@ -369,7 +372,7 @@ function recordVisit(id,index){
     h.met[owner]=event.owner?(event.trust===index?0:1):index;
     if(event.owner){
       h.replies??={};
-      h.replies[owner]=event.title;
+      h.replies[owner]={decision:event.choices[index].text};
       h.mail??=[];
       if(id==='garden-0'&&index===0)h.mail.push({id:'rose',due:h.turn+3});
       if(id==='drive-12'){
@@ -409,8 +412,14 @@ function advance(){if(state.ending){render();return}const prior=state.card;const
   }else{state.card=state.house.resume;state.house.resume=null;}save();render();return;
 }
 const policy=policyRound(BY_ID[prior]);
-if(policy)state.month+=3;
+if(policy && prior!=='summons')state.month+=3;
 const elapsed=state.month-state.termStart;
+// A summons takes precedence even on the last day of a term.
+if(prior==='border' && state.summoned){
+  state.summoned=false;
+  state.card='summons';
+  save();render();return;
+}
 if(elapsed>=48*(state.yearsWon+1)&&prior!=='election'){
   state.afterElection=next;
   state.card='election';
