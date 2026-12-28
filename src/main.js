@@ -1,3 +1,4 @@
+import {audioSettings,narration,cue} from './sound.js?v=0201';
 import{INITIAL_STATS,METRICS,BY_ID,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0192';
 import {register,track,textFor,legacy} from './legacy.js?v=0190';
 register(BY_ID);
@@ -109,6 +110,8 @@ function warBadge(line){
 }
 const blades='<svg class="war-mark" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M2 2l5 1 11 12-3 3L3 7ZM22 2l-5 1-11 12 3 3L21 7Z"/><path d="M3 13l8 8m2 0 8-8M3 21l4-4m10 0 4 4" stroke="currentColor" stroke-width="2.5"/></svg>';
 function renderStats(){const el=$('status');for(const [key,label] of Object.entries(METRICS)){const value=state.stats[key];let line=el.querySelector('[data-meter="'+key+'"]');if(!line){line=node('div','metric');line.dataset.meter=key;line.title=label;line.setAttribute('aria-label',label);line.setAttribute('role','img');const svg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+metricIcons[key]+'</svg>';line.innerHTML='<span class="meter-base">'+svg+'</span><span class="meter-active">'+svg+'</span>';line.innerHTML+=key==='military'?blades:'<svg class="war-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">'+symbols[key]+'</svg>';el.append(line)}
+line.querySelector('.movement')?.remove();
+delete line.dataset.change;
 if(key==='military')warBadge(line);
 else{
  const e=BY_ID[state.card];
@@ -319,6 +322,7 @@ function renderClue(scene,i){
  const options=node('div','options');
  function decide(original){
   if(activeClue()!==i)return;
+  cue('decision');
   state.filings[i]=original;
   save();render();
  }
@@ -462,7 +466,25 @@ function recordVisit(id,index){
     }
   }
 }
-function makeChoice(index){const event=BY_ID[state.card],choice=event.choices[index];if(!choice)return;
+function makeChoice(index){
+ const before={...state.stats};
+ resolveChoice(index);
+ const next=BY_ID[state.card];
+ cue(state.ending?'ending':next.starts||next.id==='war'||next.id==='arrivals'?'alert':'decision');
+ for(const line of $('status').children){
+  const key=line.dataset.meter;
+  const delta=state.stats[key]-before[key];
+  if(!delta)continue;
+  const up=delta>0;
+  line.dataset.change=up?'up':'down';
+  line.setAttribute('aria-label',line.getAttribute('aria-label')+(up?', increased':', decreased'));
+  const mark=node('span','movement',up?'↑':'↓');
+  mark.setAttribute('aria-hidden','true');
+  line.append(mark);
+  setTimeout(()=>mark.remove(),1900);
+ }
+}
+function resolveChoice(index){const event=BY_ID[state.card],choice=event.choices[index];if(!choice)return;
 const effects=roundEffects(event,choice);
 developments(event,choice,index);
 showLoss=warRound(event);
@@ -534,6 +556,7 @@ function showHome(){
  window.scrollTo(0,0);
 }
 function enterGame(){
+ audioSettings(prefs);
  $('home').hidden=true;
  $('app').hidden=false;
  render();
@@ -553,13 +576,13 @@ $('new').onclick=()=>{
 };
 $('guide').onclick=()=>$('help').click();
 const accessKey='valdoria-access-v1';
-const settings=['large','contrast','still','levels','voice'];
+const settings=['large','contrast','still','levels','voice','music','effects'];
 const speechAvailable=!!window.speechSynthesis&&!!window.SpeechSynthesisUtterance;
 let prefs={};
 try{prefs=JSON.parse(localStorage.getItem(accessKey))||{}}catch{}
 let speaking=null;
 function stopReading(){
- if(speaking){speaking=null;window.speechSynthesis.cancel()}
+ if(speaking){speaking=null;window.speechSynthesis.cancel();narration(false)}
  $('listen').textContent='Read Aloud';
  $('speech-status').textContent='';
 }
@@ -574,6 +597,10 @@ function applySettings(){
 }
 for(const key of settings)$(key).onchange=()=>{
  prefs[key]=$(key).checked;
+ if(key==='effects'||key==='music'){
+  audioSettings(prefs);
+  if(key==='effects'&&prefs.effects)cue('decision');
+ }
  applySettings();
  try{localStorage.setItem(accessKey,JSON.stringify(prefs))}
  catch{$('setting-status').textContent='Settings will last until this page is closed.'}
@@ -587,7 +614,7 @@ $('listen').onclick=()=>{
  const text=[$('date').textContent,$('scene').innerText,$('levels-text').textContent&&Array.from($('levels-text').children,x=>x.textContent).join('. ')].join('. ');
  const utterance=new SpeechSynthesisUtterance(text);
  utterance.lang='en-US';
- speaking=utterance;
+ speaking=utterance;narration(true);
  $('listen').textContent='Stop Reading';
  utterance.onend=()=>{if(speaking===utterance)stopReading()};
  utterance.onerror=()=>{if(speaking===utterance){stopReading();$('speech-status').textContent='Unable to read aloud. Check your device’s speech settings.'}};

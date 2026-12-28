@@ -130,3 +130,31 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffdc84;outline-offse
 .large .timeline{height:auto;gap:6px}
 .large .archive-item{flex-wrap:wrap}
 .large .home button{font-size:23px}
+/* A restrained entrance, with fixed controls so the player can act immediately. */
+@media(prefers-reduced-motion:no-preference){
+ body:not(.still) .scene .portrait{animation:arrival .46s cubic-bezier(.16,.76,.31,1) both}
+ body:not(.still) .scene .portrait-caption{animation:caption-in .32s ease-out .07s both}
+ body:not(.still) .scene .card{animation:unseal .28s ease-out both}
+ body:not(.still) .movement{animation:mark-change 1.85s ease-out both}
+ body:not(.still) .home .front{animation:unseal .56s ease-out both}
+}
+@keyframes arrival{from{opacity:.35;clip-path:inset(0 0 7% 0)}to{opacity:1;clip-path:inset(0)}}
+@keyframes caption-in{from{opacity:0;translate:-9px 0}to{opacity:1;translate:0}}
+@keyframes unseal{from{opacity:.4;translate:0 5px}to{opacity:1;translate:0}}
+@keyframes mark-change{0%{opacity:0;scale:.85}14%,78%{opacity:1;scale:1}100%{opacity:0}}
+.status .movement{position:absolute;z-index:3;left:-13px;bottom:0;background:#f1eee5;color:#111;font:bold 17px/21px system-ui;width:21px;text-align:center;border-radius:50%;pointer-events:none}
+.status [data-change=down] .movement{background:#ffaca0}
+.contrast .status .movement{background:white;color:black}
+.scene .portrait-caption{border-left:2px solid #e8e4da;padding-left:12px}
+.clue-card{background:linear-gradient(115deg,#242422,#131313);border-block:1px solid #6c685e}
+.clue-card .kicker{border-bottom:1px solid #575751;padding-bottom:12px}
+#access h3{margin:18px 0 8px;font:22px Georgia,serif}
+.bottom .quiet{overflow-wrap:anywhere}
+body:not(.contrast) .app.home{
+ background:linear-gradient(to bottom,rgba(8,8,8,.52),rgba(8,8,8,.2) 12%,#101010 44%,#090909),
+ url('./assets/scene-0-0180.webp') center top / 100% auto no-repeat,#101010;
+}
+.home .front{text-shadow:0 2px 9px #000,0 1px 3px #000}
+.home .imprint{color:#fff;font-weight:600}
+.home .seal-home{filter:grayscale(1) drop-shadow(0 3px 8px #000)}
+.home nav button:active,.options button:active{box-shadow:inset 0 0 0 2px currentColor}
