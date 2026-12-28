@@ -243,9 +243,10 @@ function action(label,fn,cls='choice'){
   b.type='button'; b.onclick=fn; return b;
 }
 function endingId(end){
-  return !end?0:end.startsWith('Car bomb')?11:end.startsWith('Assassination')?8:end.startsWith('Impeachment')?9:end.startsWith('Peaceful retirement')?10:end.includes('coup')?1:end.includes('economy')?2:
+  return !end?0:end.startsWith('The Fall of Valdoria')?12:end.startsWith('Car bomb')?11:end.startsWith('Assassination')?8:end.startsWith('Impeachment')?9:end.startsWith('Peaceful retirement')?10:end.includes('coup')?1:end.includes('economy')?2:
     end.includes('Environmental')?3:end.includes('uprising')?4:end.includes('confidence')?5:6;
 }
+scenes[12]=['The Fall of Valdoria','Foreign troops enter the capital. The presidential palace is occupied, the government is dissolved, and Valdoria loses its independence.'];
 const secretNames={preserve:'The Next Rehearsal',release:'The First Morning'};
 function archive(index='endings'){
  stopReading();
@@ -295,8 +296,8 @@ function archive(index='endings'){
    box.append(row);
   }
  }else{
-  box.append(node('h3','',found.size+' / 10 endings discovered'));
-  for(const id of [1,2,3,4,5,6,8,9,10,11]){
+  box.append(node('h3','',found.size+' / 11 endings discovered'));
+  for(const id of [1,2,3,4,5,6,8,9,10,11,12]){
    const count=completed.filter(e=>endingId(e)===id).length;
    const row=node('div','archive-item');
    row.append(node('span','',count?scenes[id][0]:'Undiscovered'),node('small','',count?'× '+count:'LOCKED'));
@@ -418,7 +419,8 @@ function lossExplanation(){
   6:'Public trust fell short of the support needed for re-election.',
   8:'You let the banquet go ahead despite the warning. No one intervened in time.',
   9:'Defying the order to release the files led to impeachment.',
-  11:'You kept the usual car after Leon asked for a replacement.'
+  11:'You kept the usual car after Leon asked for a replacement.',
+  12:'Military strength reached zero during an active war. Foreign forces overwhelmed the remaining defence.'
  }[id];
  if(!reason)return '';
  const drain={2:'The credit freeze kept draining the treasury.',3:'The spill was still spreading.',5:'The scandal was still costing you public support.'}[id];
@@ -432,7 +434,7 @@ function renderMoment(scene){
   const id=endingId(end);
   const [title,body]=scenes[id];
   const art=node('img','moment');
-  art.src=new URL(id===11?'../assets/scene-11-0192.webp':id===5?'../assets/scene-5-0190.webp':'../assets/scene-'+id+([0,1,4,5,6,8].includes(id)?'-0180.webp':'-080.webp'),import.meta.url).href;
+  art.src=new URL(id===12?'../assets/crisis/war-0203.webp':id===11?'../assets/scene-11-0192.webp':id===5?'../assets/scene-5-0190.webp':'../assets/scene-'+id+([0,1,4,5,6,8].includes(id)?'-0180.webp':'-080.webp'),import.meta.url).href;
   art.alt='';
   const card=node('div','card ceremony');
   const months=state.month-state.termStart, years=Math.floor(months/12);
@@ -618,7 +620,7 @@ if(['scandal','journalist'].includes(event.id)&&index===2&&!state.seen.includes(
 if(choice.finale)state.ending=choice.finale+' · '+(2147+Math.floor(state.month/12));
 state.lastEffects=effects;state.lastResult=choice.result||'Your decision has been recorded.';state.lastEvent=event.id;state.nextOverride=visitNext||(choice.next==='first-days'?null:(choice.next||null));state.phase='result';state.briefing=false;
 if(choice.election){state.electionsHeld=[...new Set([...(state.electionsHeld||[]),state.month])];if(state.stats.popularity<49){state.ending='You lost the general election after '+(state.month-state.termStart)+' months in office. The voters chose a different future.'}else{state.yearsWon++;state.lastResult='You win another mandate. The country has chosen to trust you again.';state.stats.popularity=clamp(state.stats.popularity-8)}}
-if(!state.ending){if(!event.privateVisit&&checkPowerImbalance(state))state.ending='Senior officers seized control in a military coup amid national crisis.';else if(state.stats.military<=5)state.ending='A coalition of senior officers seized control in a military coup after '+(state.month-state.termStart)+' months in office.';else if(state.stats.economy<=5)state.ending='The economy collapsed. Mass demonstrations brought down your government after '+(state.month-state.termStart)+' months.';else if(state.stats.environment<=5)state.ending='Environmental catastrophe made Valdoria increasingly uninhabitable. Your government could not survive the crisis.';else if(state.stats.stability<=5)state.ending='A nationwide uprising forced your government to resign after '+(state.month-state.termStart)+' months.';else if(state.stats.popularity<=5)state.ending='Public support evaporated and your coalition withdrew its confidence after '+(state.month-state.termStart)+' months.'}
+if(!state.ending){if(state.atWar&&state.stats.military<=0)state.ending='The Fall of Valdoria — foreign occupation.';else if(!event.privateVisit&&checkPowerImbalance(state))state.ending='Senior officers seized control in a military coup amid national crisis.';else if(!state.atWar&&state.stats.military<=5)state.ending='A coalition of senior officers seized control in a military coup after '+(state.month-state.termStart)+' months in office.';else if(state.stats.economy<=5)state.ending='The economy collapsed. Mass demonstrations brought down your government after '+(state.month-state.termStart)+' months.';else if(state.stats.environment<=5)state.ending='Environmental catastrophe made Valdoria increasingly uninhabitable. Your government could not survive the crisis.';else if(state.stats.stability<=5)state.ending='A nationwide uprising forced your government to resign after '+(state.month-state.termStart)+' months.';else if(state.stats.popularity<=5)state.ending='Public support evaporated and your coalition withdrew its confidence after '+(state.month-state.termStart)+' months.'}
 if(state.ending){
  const key=({1:'military',2:'economy',3:'environment',5:'popularity'})[endingId(state.ending)];
  state.lossRecord={decision:choice.text,drain:drains.includes(key)&&state.stats[key]<=5?key:null};
