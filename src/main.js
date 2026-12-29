@@ -2,7 +2,7 @@ import {audioSettings,narration,cue,crisisTrack,setCrisis} from './sound.js?v=02
 import{INITIAL_STATS,METRICS,BY_ID,freshPool,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0210';
 import {register,track,textFor,legacy} from './legacy.js?v=0190';
 import {registerCrisis,respond,priority} from './crisis.js?v=0221';
-import {registerCharter,charterNext,termLimited,charterLegacy} from './charter.js?v=0224';
+import {registerCharter,charterNext,termLimited,charterLegacy,blockedReason} from './charter.js?v=0225';
 registerCharter(BY_ID);
 register(BY_ID);
 registerCrisis(BY_ID);
@@ -520,6 +520,7 @@ const card=node('div',report?'card emergency':'card');
 card.append(node('div','kicker',report?'NATIONAL BULLETIN · '+report[0]:event.kind),node('h2','',event.title),node('p','',visitText(event)));scene.append(card);
 if(state.lastEvent==='election'&&state.yearsWon)card.prepend(node('div','kicker',state.yearsWon<=3?'RE-ELECTED · HIGHER POLICY COSTS':'RE-ELECTED · NEW FOUR-YEAR TERM'));
 if(event.id==='election')card.append(node('p','',state.flags.includes('limit-repealed')?'The amendment lets you stand again. Voters can still remove you.':'Public trust decides the vote.'));
+if(event.id==='article-nine')card.append(node('p','','The judges need army backing. Taking control of state news will require even stronger support.'));
 if(event.charter&&event.id!=='charter-transfer')card.append(node('p','unrest','THIRD TERM · '+(termLimited(state)?'Three-term limit in force':'Term limits repealed')));
 if(state.stats.stability<35&&event.id!=='save-stability'){
  const urgent=state.stats.stability<=20;
@@ -527,7 +528,13 @@ if(state.stats.stability<35&&event.id!=='save-stability'){
 }
 
 if(state.phase==='result'){advance();return}
-const options=node('div','options');event.choices.forEach((choice,index)=>{const b=node('button','choice',choice.text);b.addEventListener('click',()=>makeChoice(index));options.append(b);if(state.briefing){const p=node('div','effects');p.innerHTML=effectsString(roundEffects(event,choice));options.append(p)}});if(!state.briefing&&event.choices.length>1){const briefing=node('button','briefing','◈ INTELLIGENCE BRIEFING · REVEAL IMPACTS (AD DEMO)');briefing.addEventListener('click',()=>{state.briefing=true;save();render()});options.append(briefing)}scene.append(options)}
+const options=node('div','options');event.choices.forEach((choice,index)=>{const reason=blockedReason(state,choice);
+const b=node('button','choice',choice.text);
+if(reason){
+ b.disabled=true;
+ b.append(node('small','', ' · '+reason));
+}else b.addEventListener('click',()=>makeChoice(index));
+options.append(b);if(state.briefing){const p=node('div','effects');p.innerHTML=effectsString(roundEffects(event,choice));options.append(p)}});if(!state.briefing&&event.choices.length>1){const briefing=node('button','briefing','◈ INTELLIGENCE BRIEFING · REVEAL IMPACTS (AD DEMO)');briefing.addEventListener('click',()=>{state.briefing=true;save();render()});options.append(briefing)}scene.append(options)}
 function checkPowerImbalance(s,random=Math.random){const a=s.stats;const weak=[a.economy,a.environment,a.stability,a.popularity].filter(v=>v<=25).length;if(a.military<100||!weak){s.coupPressure=0;return false} s.coupPressure=(s.coupPressure||0)+1;const risk=Math.min(.85,.12*weak+.10*(s.coupPressure-1));if(random()<risk)return true;if(s.coupPressure===1){s.nextOverride='ultimatum'}return false}
 // Interrupt an already selected policy card without consuming its turn or re-rolling it.
 function residence(){
@@ -623,7 +630,8 @@ function makeChoice(index){
   setTimeout(()=>mark.remove(),1900);
  }
 }
-function resolveChoice(index){const event=BY_ID[state.card],choice=event.choices[index];if(!choice)return;
+function resolveChoice(index){const event=BY_ID[state.card],choice=event.choices[index];if(!choice||blockedReason(state,choice))return;
+if(choice.flags?.includes('limit-delay'))state.charterReturn=state.month+12;
 if(policyRound(event)&&!event.special&&!event.requires){
  state.recentPolicies=[...(state.recentPolicies||[]),event.id].slice(-8);
 }
@@ -703,7 +711,7 @@ function beginPresidency(){
 function succeed(){
  const summary=presidentialLegacy();
  state.inherited=summary.file||null;
- state.record=null;state.lossRecord=null;state.flags=[];state.unlimitedLegacy=false;
+ state.record=null;state.lossRecord=null;state.flags=[];state.unlimitedLegacy=false;state.charterReturn=null;
  state.crises={};state.rapport=0;state.pact=false;state.summoned=false;state.invasion=false;state.atWar=false;state.house=null;state.history.push({start:state.termStart,end:state.month,ending:state.ending,legacy:summary});state.month++;state.termStart=state.month;state.ending=null;state.coupPressure=0;state.phase='choice';state.briefing=false;state.nextOverride=null;state.stats={...INITIAL_STATS};state.inauguration=true;state.card='succession';state.seen=[];state.yearsWon=0;state.afterElection=null;save();render()}
 function reset(){state=fresh();save();render()}
 function showHome(){
@@ -818,7 +826,7 @@ $('help').addEventListener('click',()=>{
  node('p','','After each of the first ten oaths, you decide what goes into the National Archive. Preserve all ten originals and complete ten presidencies to hear a secret transmission. Unopened files return during later presidencies. You can also review them at any time under Archive → Clues without restarting.'),
  node('p','','Crossed swords mean war, a falling graph means recession, a radiation sign means contamination and a broken heart means scandal. A downward chevron means the crisis drains that indicator this round. Resolve it in follow-up decisions. A critical indicator triggers a last chance to recover. A sudden collapse ends your presidency immediately.'),
  node('p','','Watch for strikes and riots. Severe unrest can trigger an uprising even if you are popular.'),
- node('p','','Article Nine limits presidents to three four-year terms. After two re-election wins, you can challenge it. Repeal lets you stand again. Elections continue. Policy decisions advance time by three months. Each re-election through the fourth term raises policy costs. Gains shrink slightly in terms two and three. Private visits take no time. People remember how you treat them.'),
+ node('p','','Article Nine limits presidents to three four-year terms. After two re-election wins, you can challenge it with military backing. Repeal lets you stand again. Elections continue. Policy decisions advance time by three months. Each re-election through the fourth term raises policy costs. Gains shrink slightly in terms two and three. Private visits take no time. People remember how you treat them.'),
  node('p','','Intelligence Briefing previews immediate effects on the four indicators. The ad is simulated. Progress saves in this browser.'));
  $('modal').scrollTop=0;
  $('close-modal').textContent='CONTINUE';$('close-modal').onclick=()=>{$('modal').close()};$('modal').showModal()});
