@@ -27,7 +27,7 @@ with sync_playwright() as pw:
    return original.call(this);
   }""")
   p.goto('https://appassets.androidplatform.net/assets/index.html')
-  assert '0.24.1' in p.inner_text('body'),errors
+  assert '0.25.0' in p.inner_text('body'),errors
   keys=['music','effects','ambience']
   assert all(p.is_checked('#'+k) for k in keys)
   p.click('#new')
@@ -38,12 +38,14 @@ with sync_playwright() as pw:
   def seed(card,stats={},war=False,used=0):
    p.evaluate('([k,s])=>localStorage.setItem(k,JSON.stringify(s))',[key,dict(card=card,month=3,atWar=war,stats=stats,briefingsUsed=used,inauguration=False,filings={'0':True})])
    p.reload();p.click('#resume')
-  seed('war',{'military':26})
+  seed('war',{'military':36})
   p.wait_for_function("played.includes('bed-war.mp3')")
   p.click('.briefing');assert state()['briefingsUsed']==1
   p.locator('.options .choice').nth(1).click()
-  p.wait_for_function("played.includes('alarm022.mp3')")
-  assert state()['card']=='save-front' ,state()
+  assert state()['stats']['military']==16,state()
+  assert state()['card']=='truce',state()
+  seed('war',{'military':35},used=1)
+
   for status in ['closed','unavailable','earned']:
    p.click('.briefing');p.click('#modal-content button')
    assert p.evaluate("window.requested")=='briefing'
@@ -54,7 +56,9 @@ with sync_playwright() as pw:
   assert 'Foreign Occupation' in p.inner_text('#scene')
   assert state()['briefingsUsed']==2
   p.reload();p.click('#resume');assert 'Foreign Occupation' in p.inner_text('#scene')
-  p.locator('.options .choice').nth(2).click()
+  p.locator('.options .choice').nth(1).click()
+  assert state()['stats']['military']==15,state()
+  assert state()['ending'].startswith('Foreign occupation')
   assert 'Foreign Occupation' in p.inner_text('#scene')
   p.wait_for_function("document.querySelector('.moment').naturalWidth>0")
   assert p.evaluate("document.body.scrollWidth <= innerWidth")

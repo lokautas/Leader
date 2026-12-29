@@ -5,6 +5,7 @@ export function registerCrisis(book){
  function add(id,speaker,kind,title,body,choices){
   book[id]={id,speaker,role:speaker===general?'CHIEF OF DEFENCE':speaker===finance?'MINISTER OF FINANCE':'EMERGENCY CABINET',kind,title,body,choices,special:true,urgent:true};
  }
+ // Legacy cards remain registered only to finish in-progress saves.
  function rescue(key,speaker,title,body,a,costA,b,costB,refuse,id='save-'+key){
   add(id,speaker,'LAST CHANCE · '+(key==='popularity'?'PUBLIC TRUST':key.toUpperCase()),title,body,[
    pick(a,{[key]:20,...costA}),pick(b,{[key]:17,...costB}),pick(refuse,{[key]:-16})]);
@@ -45,8 +46,6 @@ export function respond(s,event,choice,index){
  if(id==='arrivals')s.response=['shelters','quay','convoy'][index];
 }
 export function priority(s,voteDue){
- const key=Object.keys(s.stats).filter(k=>s.stats[k]<=15).sort((a,b)=>s.stats[a]-s.stats[b])[0];
- if(key)return key==='military'&&s.atWar?'save-front':'save-'+key;
  if(voteDue)return;
  if(s.response){const id=s.response;s.response=null;return id}
 }

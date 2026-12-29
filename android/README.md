@@ -1,4 +1,4 @@
-# The Long Mandate · Android alpha 0.24.1
+# The Long Mandate · Android alpha 0.25.0
 
 This is a debug build for private device testing. It uses Google sample identifiers only. The Android app keeps its own saves. Browser progress stays in the browser.
 
