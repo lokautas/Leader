@@ -14,7 +14,7 @@ export function registerCrisis(book){
  rescue('military',general,'The last line','The capital has one regiment left. The railway can bring in reserves before dawn. Without them Veyra takes the city.',
  'Charter every available train.',{economy:-9},'Divert the civilian evacuation trains.',{popularity:-9},'Stand down and surrender the capital.','save-front');
  rescue('economy',finance,'One day of cash','The clearing house opens at six. If the banks cannot settle by then, wages across the country will stop.',
- 'Sell the army fuel reserve.',{military:-7},'Freeze public pensions for a quarter.',{popularity:-8},'Let the banks default.');
+ 'Sell the army fuel reserve.',{military:-7},'Freeze public pensions for a quarter.',{popularity:-17},'Let the banks default.');
  rescue('environment','Professor Livia Orne','The last clean intake','The capital draws its water from one remaining intake. A contaminated plume will reach it tonight.',
  'Buy mobile filtration plants.',{economy:-8},'Send the engineering corps.',{military:-7},'Leave the intake open and risk poisoning the city.');
  rescue('popularity','Director Niko Varn','The coalition walks out','Your partners have signed a joint resignation. They will tear it up if you make a public concession before the vote.',

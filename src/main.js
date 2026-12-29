@@ -1,7 +1,7 @@
 import {audioSettings,narration,cue} from './sound.js?v=0201';
 import{INITIAL_STATS,METRICS,BY_ID,freshPool,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0210';
 import {register,track,textFor,legacy} from './legacy.js?v=0190';
-import {registerCrisis,respond,priority} from './crisis.js?v=0220';
+import {registerCrisis,respond,priority} from './crisis.js?v=0221';
 register(BY_ID);
 registerCrisis(BY_ID);
 function appendLegacy(container,entry){
