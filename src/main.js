@@ -2,8 +2,16 @@ import {audioSettings,narration,cue,crisisTrack,setCrisis} from './sound.js?v=02
 import{INITIAL_STATS,METRICS,BY_ID,freshPool,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0210';
 import {register,track,textFor,legacy} from './legacy.js?v=0190';
 import {registerCrisis,respond,priority} from './crisis.js?v=0221';
+import {registerCharter,charterNext,termLimited,charterLegacy} from './charter.js?v=0224';
+registerCharter(BY_ID);
 register(BY_ID);
 registerCrisis(BY_ID);
+function presidentialLegacy(){
+ const entry=legacy(state,BY_ID);
+ const note=charterLegacy(state);
+ if(note)entry.lines.unshift(note);
+ return entry;
+}
 function appendLegacy(container,entry){
  if(!entry)return;
  const block=node('section','legacy');
@@ -20,6 +28,9 @@ function load(){try{const data=JSON.parse(localStorage.getItem(KEY));if(data&&da
 }}catch{}return fresh()}
 let hasSave=false;
 let state=load();
+// Honor older saves that already reached a fourth term or its ballot.
+if(state.yearsWon>=2&&!state.seen.includes('article-nine')&&
+   (state.yearsWon>2||state.card==='election'||state.unlimitedLegacy))state.unlimitedLegacy=true;
 // Resume older saves without sacrificing the policy that was on screen.
 if(!state.inauguration&&!state.ending&&!state.transmission&&!BY_ID[state.card].privateVisit&&
    !state.card.startsWith('save-')&&state.card!=='election'&&state.phase==='choice'){
@@ -53,7 +64,7 @@ function save(){
 function node(tag,cls,text){const element=document.createElement(tag);if(cls)element.className=cls;if(text!==undefined)element.textContent=text;return element}
 const metricIcons={"economy":"<path d=\"M12 2v20M18 6H9a4 4 0 0 0 0 8h6a4 4 0 0 1 0 8H6\" transform=\"translate(0 -2)\"/>","environment":"<path d=\"M20 4C8 3 3 9 6 16s15 4 14-12ZM4 21l11-11\"/>","military":"<path d=\"M10 1h1v3h-3V3h2z M10 4h1v8q3-1 5-4l2 2q-3 4-7 5v1l3 1-1 2-3-1-1 2 2 4H6l2-6-2-2 1-8 2-2z\" fill=\"currentColor\" stroke=\"none\"/>","stability":"<path d=\"M3 8l9-5 9 5H3Zm2 3v7m5-7v7m4-7v7m5-7v7M3 21h18\"/>","popularity":"<circle cx=\"12\" cy=\"7\" r=\"3\"/><path d=\"M5 21v-3a7 7 0 0 1 14 0v3M3 13a3 3 0 0 1 3-3m15 3a3 3 0 0 0-3-3\"/>"};
 const WAR_COST=3;
-const policyRound=e=>!e.privateVisit&&!['opening','succession','election'].includes(e.id);
+const policyRound=e=>!e.privateVisit&&!['opening','succession','election','charter-transfer'].includes(e.id);
 const fighting=e=>!!(state.atWar||['war','war-cost','peace-deal'].includes(e.id));
 const warRound=e=>fighting(e)&&policyRound(e);
 const symbols={
@@ -81,7 +92,7 @@ function impact(event){
 }
 function policyEffects(event,choice){
  const effects={...choice.effects};
- if(!policyRound(event))return effects;
+ if(!policyRound(event)||event.charter)return effects;
  Object.assign(effects,tradeoffs[event.id]?.[event.choices.indexOf(choice)]);
  const term=Math.min(3,state.yearsWon||0);
  const cost=[1.05,1.32,1.55,1.61][term];
@@ -307,7 +318,7 @@ function archive(index='endings'){
    const year=2147+Math.floor((entry?entry.start:state.termStart)/12);
    const row=node('section','record');
    row.append(node('strong','',year+' · Presidency '+(i+1)),node('p','',entry?.ending||state.ending||'In office'));
-   appendLegacy(row,entry?entry.legacy:state.ending?legacy(state,BY_ID):null);
+   appendLegacy(row,entry?entry.legacy:state.ending?presidentialLegacy():null);
    box.append(row);
   }
  }else{
@@ -464,7 +475,7 @@ function renderMoment(scene){
       detail.append(node('summary','','Why did I lose?'),node('p','',reason));
       card.append(detail);
     }
-    appendLegacy(card,legacy(state,BY_ID));
+    appendLegacy(card,presidentialLegacy());
   }
   const button=node('button','choice primary',end?'BEGIN A NEW PRESIDENCY':'TAKE THE OATH');
   button.onclick=end?succeed:()=>{state.inauguration=false;beginPresidency();save();render()};
@@ -508,7 +519,8 @@ scene.append(report?crisisScene(event):portrait(event));
 const card=node('div',report?'card emergency':'card');
 card.append(node('div','kicker',report?'NATIONAL BULLETIN · '+report[0]:event.kind),node('h2','',event.title),node('p','',visitText(event)));scene.append(card);
 if(state.lastEvent==='election'&&state.yearsWon)card.prepend(node('div','kicker',state.yearsWon<=3?'RE-ELECTED · HIGHER POLICY COSTS':'RE-ELECTED · NEW FOUR-YEAR TERM'));
-if(event.id==='election')card.append(node('p','','Public trust decides the vote.'));
+if(event.id==='election')card.append(node('p','',state.flags.includes('limit-repealed')?'The amendment lets you stand again. Voters can still remove you.':'Public trust decides the vote.'));
+if(event.charter&&event.id!=='charter-transfer')card.append(node('p','unrest','THIRD TERM · '+(termLimited(state)?'Three-term limit in force':'Term limits repealed')));
 if(state.stats.stability<35&&event.id!=='save-stability'){
  const urgent=state.stats.stability<=20;
  card.append(node('p','unrest',urgent?'Riots have reached the capital. Further unrest could force you out.':'Unions are calling for strikes. Crowds are gathering outside parliament.'));
@@ -669,9 +681,9 @@ const deferred=state.deferredCard;
 state.deferredCard=null;
 if(voteDue&&deferred!=='summons'){
   state.afterElection=deferred||state.afterElection;
-  state.card='election';
+  state.card=termLimited(state)?'charter-transfer':'election';
 }else{
-  state.card=deferred||state.afterElection||chooseNext(state);
+  state.card=deferred||state.afterElection||charterNext(state)||chooseNext(state);
   state.afterElection=null;
 }
 if(policy&&!BY_ID[state.card].privateVisit&&!BY_ID[state.card].urgent&&!['election','summons'].includes(state.card)&&!dispatches[state.card]&&!BY_ID[state.card].review&&!warPolicy.has(state.card))scheduleVisit();
@@ -689,9 +701,9 @@ function beginPresidency(){
  state.previousOpening=state.card;
 }
 function succeed(){
- const summary=legacy(state,BY_ID);
+ const summary=presidentialLegacy();
  state.inherited=summary.file||null;
- state.record=null;state.lossRecord=null;
+ state.record=null;state.lossRecord=null;state.flags=[];state.unlimitedLegacy=false;
  state.crises={};state.rapport=0;state.pact=false;state.summoned=false;state.invasion=false;state.atWar=false;state.house=null;state.history.push({start:state.termStart,end:state.month,ending:state.ending,legacy:summary});state.month++;state.termStart=state.month;state.ending=null;state.coupPressure=0;state.phase='choice';state.briefing=false;state.nextOverride=null;state.stats={...INITIAL_STATS};state.inauguration=true;state.card='succession';state.seen=[];state.yearsWon=0;state.afterElection=null;save();render()}
 function reset(){state=fresh();save();render()}
 function showHome(){
@@ -806,7 +818,7 @@ $('help').addEventListener('click',()=>{
  node('p','','After each of the first ten oaths, you decide what goes into the National Archive. Preserve all ten originals and complete ten presidencies to hear a secret transmission. Unopened files return during later presidencies. You can also review them at any time under Archive → Clues without restarting.'),
  node('p','','Crossed swords mean war, a falling graph means recession, a radiation sign means contamination and a broken heart means scandal. A downward chevron means the crisis drains that indicator this round. Resolve it in follow-up decisions. A critical indicator triggers a last chance to recover. A sudden collapse ends your presidency immediately.'),
  node('p','','Watch for strikes and riots. Severe unrest can trigger an uprising even if you are popular.'),
- node('p','','Policy decisions advance time by three months. Each re-election through the fourth term raises policy costs. Gains shrink slightly in terms two and three. Private visits take no time. People remember how you treat them.'),
+ node('p','','Article Nine limits presidents to three four-year terms. After two re-election wins, you can challenge it. Repeal lets you stand again. Elections continue. Policy decisions advance time by three months. Each re-election through the fourth term raises policy costs. Gains shrink slightly in terms two and three. Private visits take no time. People remember how you treat them.'),
  node('p','','Intelligence Briefing previews immediate effects on the four indicators. The ad is simulated. Progress saves in this browser.'));
  $('modal').scrollTop=0;
  $('close-modal').textContent='CONTINUE';$('close-modal').onclick=()=>{$('modal').close()};$('modal').showModal()});
