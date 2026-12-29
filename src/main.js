@@ -1,7 +1,9 @@
 import {audioSettings,narration,cue} from './sound.js?v=0201';
 import{INITIAL_STATS,METRICS,BY_ID,freshPool,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0210';
 import {register,track,textFor,legacy} from './legacy.js?v=0190';
+import {registerCrisis,respond,priority} from './crisis.js?v=0220';
 register(BY_ID);
+registerCrisis(BY_ID);
 function appendLegacy(container,entry){
  if(!entry)return;
  const block=node('section','legacy');
@@ -18,6 +20,16 @@ function load(){try{const data=JSON.parse(localStorage.getItem(KEY));if(data&&da
 }}catch{}return fresh()}
 let hasSave=false;
 let state=load();
+// Resume older saves without sacrificing the policy that was on screen.
+if(!state.inauguration&&!state.ending&&!state.transmission&&!BY_ID[state.card].privateVisit&&
+   !state.card.startsWith('save-')&&state.card!=='election'&&state.phase==='choice'){
+ const rescue=priority(state,true);
+ if(rescue){
+  state.deferredCard=state.card;
+  state.card=rescue;
+  state.briefing=false;
+ }
+}
 // Resolve the hidden cause and any intervention once, before the warning is playable.
 function prepareCar(){
  if(state.card!=='drive-12'||state.ending||state.inauguration)return;
@@ -93,13 +105,9 @@ function developments(event,choice,index){
  state.pending??=[];
  if(event.starts)state.crises[event.starts]=true;
  if(choice.resolve)delete state.crises[choice.resolve];
- const key=event.starts||event.review;
- if(key && state.crises[key])state.pending.push({id:key+'-resolve',due:state.choicesMade+3,repeat:true});
+
  if(choice.rapport)state.rapport=Math.max(-3,Math.min(3,(state.rapport||0)+choice.rapport));
  if(choice.pact)state.pact=true;
- if(event.id==='arrivals'){
-  state.pending.push({id:['shelters','quay','convoy'][index],due:state.choicesMade+3});
- }
  if(event.id==='border'){
   if(index===1)state.summoned=true;
   if(index===2)state.rapport=Math.min(3,(state.rapport||0)+1);
@@ -196,7 +204,8 @@ const scenes = [
   ['Assassination','The orchestra stops halfway through the anthem. By morning, the only thing left at your seat is a folded sash. The inquiry opens with the warning you dismissed.'],
   ['Impeachment','The clerk reads your refusal into the record. The final vote is carried by two seats. Before you reach the palace, the locks have been changed.'],
   ['Peaceful Retirement','You watch the next inauguration from a bench by the lake. For the first time in years, the phone in your pocket stays silent.'],
-  ['Car Bomb Assassination','The motorcade turns onto Parliament Avenue. A blast shatters the windows of the assembly. At noon, the Speaker confirms your death. The inquiry begins with Leon Ward’s request for a different car.']
+  ['Car Bomb Assassination','The motorcade turns onto Parliament Avenue. A blast shatters the windows of the assembly. At noon, the Speaker confirms your death. The inquiry begins with Leon Ward’s request for a different car.'],
+  ['Foreign Occupation','The last call from the frontier ends mid-sentence. At dawn, Veyran soldiers raise their flag over Parliament. A stranger at your desk signs the first order of the occupation.']
 ];
 // Records belong to presidencies, independent of elections and policy effects.
 const papers = [
@@ -243,7 +252,7 @@ function action(label,fn,cls='choice'){
   b.type='button'; b.onclick=fn; return b;
 }
 function endingId(end){
-  return !end?0:end.startsWith('Car bomb')?11:end.startsWith('Assassination')?8:end.startsWith('Impeachment')?9:end.startsWith('Peaceful retirement')?10:end.includes('coup')?1:end.includes('economy')?2:
+  return !end?0:end.startsWith('Foreign occupation')?12:end.startsWith('Car bomb')?11:end.startsWith('Assassination')?8:end.startsWith('Impeachment')?9:end.startsWith('Peaceful retirement')?10:end.includes('coup')?1:end.includes('economy')?2:
     end.includes('Environmental')?3:end.includes('uprising')?4:end.includes('confidence')?5:6;
 }
 const secretNames={preserve:'The Next Rehearsal',release:'The First Morning'};
@@ -295,8 +304,8 @@ function archive(index='endings'){
    box.append(row);
   }
  }else{
-  box.append(node('h3','',found.size+' / 10 endings discovered'));
-  for(const id of [1,2,3,4,5,6,8,9,10,11]){
+  box.append(node('h3','',found.size+' / 11 endings discovered'));
+  for(const id of [1,2,3,4,5,6,8,9,10,11,12]){
    const count=completed.filter(e=>endingId(e)===id).length;
    const row=node('div','archive-item');
    row.append(node('span','',count?scenes[id][0]:'Undiscovered'),node('small','',count?'× '+count:'LOCKED'));
@@ -361,10 +370,10 @@ function pauseRecovery(){
 function activeClue(){
  const current=state.history.length;
  if(state.inauguration||state.verdict||state.transmission)return -1;
- if(state.card==='summons'&&!state.ending)return -1;
+ if(endingId(state.ending)===12||(!state.ending&&(state.card==='summons'||BY_ID[state.card].urgent||state.atWar||BY_ID[state.card].review||dispatches[state.card])))return -1;
  if(current<papers.length&&state.filings[current]===undefined)return current;
  const event=BY_ID[state.card];
- if(state.ending||event.privateVisit||event.starts||event.review||warPolicy.has(event.id)||
+ if(state.ending||event.urgent||event.privateVisit||event.starts||event.review||warPolicy.has(event.id)||
     event.id==='election'||state.lastEvent==='election'||state.briefing||
     state.month<(state.recoverAfter??0))return -1;
  return missedClues()[0]??-1;
@@ -417,13 +426,14 @@ function lossExplanation(){
   6:'Public trust fell short of the support needed for re-election.',
   8:'You let the banquet go ahead despite the warning. No one intervened in time.',
   9:'Defying the order to release the files led to impeachment.',
+  12:'Military strength collapsed during the war with Veyra. Reinforce the front or negotiate peace while the army can still hold the capital.',
   11:'You kept the usual car after Leon asked for a replacement.'
  }[id];
  if(!reason)return '';
  const drain={2:'The credit freeze kept draining the treasury.',3:'The spill was still spreading.',5:'The scandal was still costing you public support.'}[id];
- const key=({1:'military',2:'economy',3:'environment',4:'stability',5:'popularity'})[id];
+ const key=({12:'military',1:'military',2:'economy',3:'environment',4:'stability',5:'popularity'})[id];
  const context=state.lossRecord;
- const extra=context?.drain===key?(id===1?'The war was still draining military strength.':drain):'';
+ const extra=context?.drain===key?((id===1||id===12)?'The war was still draining military strength.':drain):'';
  return [reason,extra,context?.decision?'Your last decision was “'+context.decision+'”':''].filter(Boolean).join(' ');
 }
 function renderMoment(scene){
@@ -431,8 +441,8 @@ function renderMoment(scene){
   const id=endingId(end);
   const [title,body]=scenes[id];
   const art=node('img','moment');
-  art.src=new URL(id===11?'../assets/scene-11-0192.webp':id===5?'../assets/scene-5-0190.webp':'../assets/scene-'+id+([0,1,4,5,6,8].includes(id)?'-0180.webp':'-080.webp'),import.meta.url).href;
-  art.alt='';
+  art.src=new URL(id===12?'../assets/scene-12-0220.webp':id===11?'../assets/scene-11-0192.webp':id===5?'../assets/scene-5-0190.webp':'../assets/scene-'+id+([0,1,4,5,6,8].includes(id)?'-0180.webp':'-080.webp'),import.meta.url).href;
+  art.alt=id===12?'Veyran soldiers raise their flag above Parliament as tanks enter the square.':'';
   const card=node('div','card ceremony');
   const months=state.month-state.termStart, years=Math.floor(months/12);
   const duration=[years+' YEAR'+(years===1?'':'S'),months%12+' MONTH'+(months%12===1?'':'S')];
@@ -491,7 +501,7 @@ const card=node('div',report?'card emergency':'card');
 card.append(node('div','kicker',report?'NATIONAL BULLETIN · '+report[0]:event.kind),node('h2','',event.title),node('p','',visitText(event)));scene.append(card);
 if(state.lastEvent==='election'&&state.yearsWon)card.prepend(node('div','kicker',state.yearsWon<=3?'RE-ELECTED · HIGHER POLICY COSTS':'RE-ELECTED · NEW FOUR-YEAR TERM'));
 if(event.id==='election')card.append(node('p','','Public trust decides the vote.'));
-if(state.stats.stability<35){
+if(state.stats.stability<35&&event.id!=='save-stability'){
  const urgent=state.stats.stability<=20;
  card.append(node('p','unrest',urgent?'Riots have reached the capital. Further unrest could force you out.':'Unions are calling for strikes. Crowds are gathering outside parliament.'));
 }
@@ -579,7 +589,7 @@ function makeChoice(index){
  const before={...state.stats};
  resolveChoice(index);
  const next=BY_ID[state.card];
- cue(state.ending?'ending':dispatches[next.id]?'alert':'decision');
+ cue(state.ending?'ending':(dispatches[next.id]||next.id.startsWith('save-'))?'alarm022':'decision');
  for(const line of $('status').children){
   const key=line.dataset.meter;
   const delta=state.stats[key]-before[key];
@@ -604,12 +614,10 @@ developments(event,choice,index);
 showLoss=warRound(event);
 if(showLoss){
  state.atWar=!choice.endsWar;
- if(state.atWar && ['war-cost','peace-deal','truce'].includes(event.id)){
-  state.pending??=[];
-  if(!state.pending.some(p=>p.id==='peace-deal'))state.pending.push({id:'peace-deal',due:state.choicesMade+5,repeat:true});
- }
+
 }
 for(const [key,difference]of Object.entries(effects)){state.stats[key]=clamp(state.stats[key]+difference)}state.flags=[...new Set([...state.flags,...(choice.flags||[])])];state.seen=[...new Set([...state.seen,event.id])];if(!event.privateVisit){state.choicesMade++;rememberChoice(state,choice);if(policyRound(event))track(state,event,choice,index,BY_ID)}
+respond(state,event,choice,index);
 const visitNext=event.privateVisit?recordVisit(event.id,index):null;
 if(['scandal','journalist'].includes(event.id)&&index===2&&!state.seen.includes('hearing')){
   const h=residence();h.hearing=h.turn+3;
@@ -617,9 +625,12 @@ if(['scandal','journalist'].includes(event.id)&&index===2&&!state.seen.includes(
 if(choice.finale)state.ending=choice.finale+' · '+(2147+Math.floor(state.month/12));
 state.lastEffects=effects;state.lastResult=choice.result||'Your decision has been recorded.';state.lastEvent=event.id;state.nextOverride=visitNext||(choice.next==='first-days'?null:(choice.next||null));state.phase='result';state.briefing=false;
 if(choice.election){state.electionsHeld=[...new Set([...(state.electionsHeld||[]),state.month])];if(state.stats.popularity<49){state.ending='You lost the general election after '+(state.month-state.termStart)+' months in office. The voters chose a different future.'}else{state.yearsWon++;state.lastResult='You win another mandate. The country has chosen to trust you again.';state.stats.popularity=clamp(state.stats.popularity-8)}}
-if(!state.ending&&!choice.election){if(!event.privateVisit&&checkPowerImbalance(state))state.ending='Senior officers seized control in a military coup amid national crisis.';else if(state.stats.military<=5)state.ending='A coalition of senior officers seized control in a military coup after '+(state.month-state.termStart)+' months in office.';else if(state.stats.economy<=5)state.ending='The economy collapsed. Mass demonstrations brought down your government after '+(state.month-state.termStart)+' months.';else if(state.stats.environment<=5)state.ending='Environmental catastrophe made Valdoria increasingly uninhabitable. Your government could not survive the crisis.';else if(state.stats.stability<=5)state.ending='A nationwide uprising forced your government to resign after '+(state.month-state.termStart)+' months.';else if(state.stats.popularity<=5)state.ending='Public support evaporated and your coalition withdrew its confidence after '+(state.month-state.termStart)+' months.'}
+if(!state.ending&&!choice.election){if((showLoss||state.atWar)&&state.stats.military<=5){
+ state.ending='Foreign occupation by Veyra after '+(state.month-state.termStart)+' months in office.';
+ if(choice.endsWar)state.record.awards.pop();
+}else if(!event.privateVisit&&checkPowerImbalance(state))state.ending='Senior officers seized control in a military coup amid national crisis.';else if(state.stats.military<=5)state.ending='A coalition of senior officers seized control in a military coup after '+(state.month-state.termStart)+' months in office.';else if(state.stats.economy<=5)state.ending='The economy collapsed. Mass demonstrations brought down your government after '+(state.month-state.termStart)+' months.';else if(state.stats.environment<=5)state.ending='Environmental catastrophe made Valdoria increasingly uninhabitable. Your government could not survive the crisis.';else if(state.stats.stability<=5)state.ending='A nationwide uprising forced your government to resign after '+(state.month-state.termStart)+' months.';else if(state.stats.popularity<=5)state.ending='Public support evaporated and your coalition withdrew its confidence after '+(state.month-state.termStart)+' months.'}
 if(state.ending){
- const key=({1:'military',2:'economy',3:'environment',5:'popularity'})[endingId(state.ending)];
+ const key=({12:'military',1:'military',2:'economy',3:'environment',5:'popularity'})[endingId(state.ending)];
  state.lossRecord={decision:choice.text,drain:drains.includes(key)&&state.stats[key]<=5?key:null};
  save();render()
 }else advance()}
@@ -628,28 +639,37 @@ function advance(){if(state.ending){render();return}const prior=state.card;const
   if(next && BY_ID[next]?.privateVisit){state.card=next;save();render();return}
   if(['orlin-check','orlin-court'].includes(prior)){
    state.card='clock-demand';
-  }else{state.card=state.house.resume;state.house.resume=null;}save();render();return;
+  }else{state.card=state.house.resume;state.house.resume=null;}
+  const rescue=priority(state,true);
+  if(rescue){state.deferredCard=state.card;state.card=rescue}
+  save();render();return;
 }
 const policy=policyRound(BY_ID[prior]);
 if(policy && prior!=='summons')state.month+=3;
 const elapsed=state.month-state.termStart;
-// A summons takes precedence even on the last day of a term.
-if(prior==='border' && state.summoned){
-  state.summoned=false;
-  state.card='summons';
-  save();render();return;
+if(next)state.deferredCard=next;
+if(prior==='border'&&state.summoned){
+ state.summoned=false;
+ state.deferredCard='summons';
 }
-if(elapsed>=48*(state.yearsWon+1)&&prior!=='election'){
-  state.afterElection=next;
+const voteDue=elapsed>=48*(state.yearsWon+1)&&prior!=='election';
+const urgent=priority(state,voteDue);
+if(urgent){
+ state.card=urgent;save();render();return;
+}
+const deferred=state.deferredCard;
+state.deferredCard=null;
+if(voteDue&&deferred!=='summons'){
+  state.afterElection=deferred||state.afterElection;
   state.card='election';
 }else{
-  state.card=next||state.afterElection||chooseNext(state);
+  state.card=deferred||state.afterElection||chooseNext(state);
   state.afterElection=null;
 }
-if(policy)scheduleVisit();
+if(policy&&!BY_ID[state.card].urgent&&!['election','summons'].includes(state.card)&&!dispatches[state.card]&&!BY_ID[state.card].review&&!warPolicy.has(state.card))scheduleVisit();
 save();render()}
 function beginPresidency(){
- state.flags=[];state.pending=[];state.choicesMade=0;state.seen=[];state.nextOverride=null;state.afterElection=null;state.house=null;
+ state.response=null;state.deferredCard=null;state.flags=[];state.pending=[];state.choicesMade=0;state.seen=[];state.nextOverride=null;state.afterElection=null;state.house=null;
  if(state.inherited){state.card="inheritance";return}
  const blocked=new Set(['war','war-cost','peace-deal','opening','succession','election','church-mediation','church-review']);
  const pool=Object.values(BY_ID).filter(e=>!e.special&&!e.privateVisit&&!e.requires&&!blocked.has(e.id)&&e.id!==state.previousOpening);
@@ -753,7 +773,7 @@ function indicatorGuide(){
  const descriptions={
   economy:'The strength of the economy and the treasury. Collapse can bring down your government.',
   environment:'The health of the land, air and water. Ecological collapse ends your presidency.',
-  military:'The strength and loyalty of the armed forces. Weak support risks a coup. An all-powerful army can also seize control during a crisis.',
+  military:'The strength and loyalty of the armed forces. Collapse during war means foreign occupation. In peacetime it means a coup. An all-powerful army can also seize control during a crisis.',
   popularity:'How much voters trust you. You need 49% to win each four-year election. If trust collapses, your coalition can remove you sooner.'
  };
  return Object.entries(METRICS).map(([key,label])=>{
@@ -772,7 +792,7 @@ $('help').addEventListener('click',()=>{
  node('p','','Stay in office as long as you can. A fuller icon means a higher level. Red warns you that a level is low.'),
  ...indicatorGuide(),
  node('p','','After each of the first ten oaths, you decide what goes into the National Archive. Preserve all ten originals and complete ten presidencies to hear a secret transmission. Unopened files return during later presidencies. You can also review them at any time under Archive → Clues without restarting.'),
- node('p','','Crossed swords mean war, a falling graph means recession, a radiation sign means contamination and a broken heart means scandal. A downward chevron means the crisis drains that indicator this round. Resolve it in follow-up decisions.'),
+ node('p','','Crossed swords mean war, a falling graph means recession, a radiation sign means contamination and a broken heart means scandal. A downward chevron means the crisis drains that indicator this round. Resolve it in follow-up decisions. A critical indicator triggers a last chance to recover. A sudden collapse ends your presidency immediately.'),
  node('p','','Watch for strikes and riots. Severe unrest can trigger an uprising even if you are popular.'),
  node('p','','Policy decisions advance time by three months. Each re-election through the fourth term raises policy costs. Gains shrink slightly in terms two and three. Private visits take no time. People remember how you treat them.'),
  node('p','','Intelligence Briefing previews immediate effects on the four indicators. The ad is simulated. Progress saves in this browser.'));
@@ -780,3 +800,4 @@ $('help').addEventListener('click',()=>{
  $('close-modal').textContent='CONTINUE';$('close-modal').onclick=()=>{$('modal').close()};$('modal').showModal()});
 applySettings();
 showHome();
+
