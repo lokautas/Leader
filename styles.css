@@ -181,3 +181,8 @@ body:not(.contrast) .app.home{
 .large .loss-note summary{font-size:21px}
 #save-warning{background:#fff3c9;color:#161616;padding:12px;font:16px/1.5 system-ui;text-align:center}
 
+
+.recap-text{white-space:pre-line;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;font:1rem/1.55 system-ui;margin-bottom:12px}
+.recap .recap-status,.recap p{font:0.9rem/1.45 system-ui;margin:8px 0}
+.recap .choice{width:100%;min-height:46px}
+.recap summary:focus-visible,.recap button:focus-visible{outline:2px solid currentColor;outline-offset:3px}

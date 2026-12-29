@@ -349,6 +349,7 @@ function archive(index='endings'){
    const row=node('section','record');
    row.append(node('strong','',year+' · Presidency '+(i+1)),node('p','',entry?.ending||state.ending||'In office'));
    appendLegacy(row,entry?entry.legacy:state.ending?presidentialLegacy():null);
+   appendSummary(row,entry?entry.recap:runSummary());
    box.append(row);
   }
  }else{
@@ -466,7 +467,7 @@ function renderClue(scene,i){
  if(recovered)options.append(action('Bring this back later',()=>{pauseRecovery();save();render()},'quiet defer'));
  scene.append(evidenceArt(i),card,guide,options);
 }
-function lossExplanation(){
+function lossExplanation(includeDecision=true){
  if(!state.ending)return '';
  const id=endingId(state.ending);
  const reason={
@@ -486,7 +487,45 @@ function lossExplanation(){
  const key=({12:'military',1:'military',2:'economy',3:'environment',4:'stability',5:'popularity'})[id];
  const context=state.lossRecord;
  const extra=context?.drain===key?((id===1||id===12)?'The war was still draining military strength.':drain):'';
- return [context?.repeat?'Your cabinet already used its '+labels[context.repeat].toLowerCase()+' rescue this term. The second critical drop ended your presidency.':reason,extra,context?.decision?'Your last decision was “'+context.decision+'”':''].filter(Boolean).join(' ');
+ return [context?.repeat?'Your cabinet already used its '+labels[context.repeat].toLowerCase()+' rescue this term. The second critical drop ended your presidency.':reason,extra,includeDecision&&context?.decision?'Your last decision was “'+context.decision+'”':''].filter(Boolean).join(' ');
+}
+function runSummary(){
+ if(!state.ending||!state.runLog)return null;
+ const log=state.runLog;
+ const months=state.month-state.termStart;
+ const briefings=state.briefingsUsed||0;
+ return [
+  'The Long Mandate · Alpha 0.27.0 · Presidency '+(state.history.length+1),
+  scenes[endingId(state.ending)][0]+' · '+Math.floor(months/12)+'y '+months%12+'m in office',
+  'Re-elections won · '+state.yearsWon,
+  (log.partial?'Decisions since update':'Decisions')+' · '+log.count,
+  'Briefings · '+briefings+' ('+Math.min(1,briefings)+' free, '+Math.max(0,briefings-1)+' demo)',
+  ...(log.last.length?['Most recent choices',...log.last]:[]),
+  lossExplanation(false)
+ ].filter(Boolean).join('\n');
+}
+function appendSummary(parent,text){
+ if(!text)return;
+ const panel=node('details','loss-note recap');
+ const preview=node('div','recap-text',text);
+ const status=node('div','recap-status');
+ status.setAttribute('role','status');
+ const button=action('Copy recap',async()=>{
+  try{
+   await navigator.clipboard.writeText(text);
+   status.textContent='Copied. Paste it into your feedback when ready.';
+  }catch{
+   const range=document.createRange();
+   range.selectNodeContents(preview);
+   const selection=window.getSelection();
+   selection.removeAllRanges();
+   selection.addRange(range);
+   status.textContent='Use Copy on the selected text, or press and hold to select it.';
+  }
+ });
+ panel.append(node('summary','','Presidency recap'),preview,
+  node('p','','Nothing is sent automatically.'),button,status);
+ parent.append(panel);
 }
 function renderMoment(scene){
   const end=state.ending;
@@ -514,6 +553,7 @@ function renderMoment(scene){
       detail.append(node('summary','','Why did I lose?'),node('p','',reason));
       card.append(detail);
     }
+    appendSummary(card,runSummary());
     appendLegacy(card,presidentialLegacy());
   }
   const button=node('button','choice primary',end?'BEGIN A NEW PRESIDENCY':'TAKE THE OATH');
@@ -741,6 +781,9 @@ function makeChoice(index){
  }
 }
 function resolveChoice(index){const event=BY_ID[state.card],choice=event.choices[index];if(!choice||blockedReason(state,choice))return;
+const log=state.runLog??={count:0,last:[],partial:true};
+log.count++;
+log.last=[...log.last.slice(-2),event.title+' — '+choice.text];
 if(event.id.startsWith('aftermath-'))state.firstOrder=choice.text;
 if(choice.flags?.includes('limit-delay'))state.charterReturn=state.month+12;
 if(policyRound(event)&&!event.special&&!event.requires){
@@ -809,6 +852,7 @@ save();render()}
 function beginPresidency(){
  state.response=null;state.deferredCard=null;state.flags=[];state.pending=[];state.choicesMade=0;state.seen=[];state.nextOverride=null;state.afterElection=null;state.house=null;
  state.briefingsUsed=0;
+ state.runLog={count:0,last:[]};
  const previous=state.history.at(-1);
  if(previous?.ending){state.card='aftermath-'+endingId(previous.ending);return}
  if(state.inherited){state.card='inheritance';return}
@@ -821,10 +865,11 @@ function beginPresidency(){
  state.previousOpening=state.card;
 }
 function succeed(){
+ const recap=runSummary();
  const summary=presidentialLegacy();
  state.inherited=summary.file||null;
  state.record=null;state.firstOrder=null;state.lossRecord=null;state.flags=[];state.unlimitedLegacy=false;state.charterReturn=null;
- state.crises={};state.rapport=0;state.pact=false;state.summoned=false;state.invasion=false;state.atWar=false;state.house=null;state.history.push({start:state.termStart,end:state.month,ending:state.ending,legacy:summary});state.month++;state.termStart=state.month;state.ending=null;state.coupPressure=0;state.phase='choice';state.briefing=false;state.nextOverride=null;state.stats={...INITIAL_STATS};state.inauguration=true;state.card='succession';state.seen=[];state.yearsWon=0;state.afterElection=null;save();render()}
+ state.crises={};state.rapport=0;state.pact=false;state.summoned=false;state.invasion=false;state.atWar=false;state.house=null;state.history.push({start:state.termStart,end:state.month,ending:state.ending,recap,legacy:summary});state.month++;state.termStart=state.month;state.ending=null;state.coupPressure=0;state.phase='choice';state.briefing=false;state.nextOverride=null;state.stats={...INITIAL_STATS};state.inauguration=true;state.card='succession';state.seen=[];state.yearsWon=0;state.afterElection=null;save();render()}
 function reset(){state=fresh();save();render()}
 function showHome(){
  setCrisis(null);
