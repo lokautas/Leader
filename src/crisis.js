@@ -22,12 +22,17 @@ export function registerCrisis(book){
  'Fund the relief bill.',{economy:-7},'Dismiss the defence minister.',{military:-6},'Call their bluff and lose the majority.');
  rescue('stability','Director Niko Varn','At the palace gates','The police line is breaking. Union delegates offer one last chance to call off the march.',
  'Guarantee overdue wages.',{economy:-8},'Recall the troops from the square.',{military:-6},'End the talks and let the gates fall.');
+ add('armistice',general,'WAR · FINAL TERMS','The last train home',
+ '“The hospitals have run out of beds on both sides. Veyra has agreed to stop firing at midnight. We have until then to settle who will guard the crossing.”',[
+  {...pick('Pay for neutral monitors along the river.',{economy:-8,stability:8}),endsWar:true},
+  {...pick('Withdraw our troops to the old border.',{military:-6,popularity:7}),endsWar:true},
+  {...pick('Accept a joint patrol and open the crossing.',{popularity:-7,economy:5}),endsWar:true}]);
  add('front-rail',general,'WAR · MOBILISATION','One track north','The reinforcements are ready. A single rail line still crosses the river. Who gets the first train?',[
  pick('Send the reserve battalions.',{military:10,popularity:-6}),pick('Hire trucks for the troops and run the hospital train.',{economy:-9,military:5}),pick('Evacuate the towns first.',{popularity:9,military:-6})]);
  add('front-fuel',general,'WAR · SUPPLIES','The fuel convoy','The northern brigades have enough fuel for one more day. The depot outside the capital is holding winter stocks for the hospitals.',[
  pick('Buy fuel across the southern border.',{economy:-9,military:7}),pick('Requisition the hospital reserve.',{military:10,popularity:-9}),pick('Shorten the line and abandon the depot.',{military:-5,economy:6})]);
 }
-const fronts=['war','front-rail','front-fuel','war-cost','truce','peace-deal'];
+const fronts=['war','front-rail','front-fuel','war-cost','truce','peace-deal','armistice'];
 export function respond(s,event,choice,index){
  const id=event.id;
  if(fronts.includes(id)){
@@ -35,7 +40,7 @@ export function respond(s,event,choice,index){
   s.pending=s.pending.filter(p=>!fronts.includes(p.id));
   s.response=choice.endsWar?null:{
    war:index===1?'truce':'front-rail','front-rail':'front-fuel','front-fuel':'war-cost',
-   'war-cost':s.seen.includes('truce')?'peace-deal':'truce',truce:'front-rail','peace-deal':'front-rail'
+   'war-cost':s.seen.includes('truce')?'peace-deal':'truce',truce:s.seen.includes('war-cost')?'peace-deal':'front-rail','peace-deal':'armistice'
   }[id];
  }
  const key=event.starts||event.review;

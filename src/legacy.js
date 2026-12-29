@@ -38,7 +38,15 @@ export function register(book){
    pick('Expand the programme nationwide.',{economy:-6,popularity:12},'R',award+' nationwide'),
    pick('Honour the local team at a public ceremony.',{popularity:7,stability:4},'P',award),
    pick('Share the results with our neighbours.',{economy:6,popularity:3},'D',award)]);
-  add('debt-'+id,id,'The second petition','“The delegation is back. This time they have brought a petition signed by twelve mayors.”',[
+  add('debt-'+id,id,'The second petition',{
+   rail:'“The last evening train now stops two towns short. The night shift has started walking home along the tracks.”',
+   schools:'“The students who missed out have brought their acceptance letters. Registration closes at noon.”',
+   hospital:'“Three districts share one ambulance. Last night two of them called at once.”',
+   solar:'“The school board has brought its winter heating bill and a new estimate for rooftop panels.”',
+   water:'“The anglers have stopped selling their catch. They want the river tested before the market reopens.”',
+   farms:'“The wells are running low again. Six villages want to share a new irrigation network.”',
+   forest:'“The fire crews have drawn a line on this map. They need a cleared strip before the next dry season.”'
+  }[id],[
    pick('Reopen the proposal with local oversight.',{economy:-7,popularity:8},'R','Twelve mayors secured a second hearing'),
    pick('Stand by the original decision.',{economy:5,popularity:-8},'B'),
    pick('Put the question to a public vote.',{stability:-5,popularity:4},'P')],'AN OLD DECISION');
@@ -69,7 +77,7 @@ export function register(book){
   pick('Close the bridges for a national celebration.',{popularity:9,stability:4},'P','The festival of six hundred lights'),
   pick('Invite visiting artists and traders.',{economy:7,popularity:3},'B','A national arts festival')]);
  add('inheritance','budget','The outgoing president’s desk','',[
-  pick('Keep the commitment and fund its next phase.',{economy:-5,popularity:8},'P','Honoured the previous administration’s commitment'),
+  pick('Keep the commitment and fund its next phase.',{economy:-5,popularity:8},'P'),
   pick('Order an independent review.',{stability:4,economy:-2},'R'),
   pick('Redirect the funds to the treasury.',{economy:6,popularity:-5},'B')],'TRANSFER OF POWER');
 }
@@ -83,7 +91,13 @@ export function track(s,e,c,i,book){
  if(c.endsWar)r.awards.push('Peace on the northern frontier');
  if(c.pact)r.awards.push('A non-aggression pact with Veyra');
  if(c.resolve)r.awards.push({environment:'The river leak was contained',economy:'The recession ended',popularity:'The palace scandal was resolved'}[c.resolve]);
- if(e.id==='inheritance')s.inherited=null;
+ if(e.id==='jubilee')s.jubileeHeld=true;
+ if(e.id==='inheritance'){
+  // A review leaves the original file open. Funding or cancellation settles it.
+  if(i===1)r.reviewFile=s.inherited;
+  if(i===0&&s.inherited)r.awards.push('Funded the inherited file — '+s.inherited);
+  s.inherited=null;
+ }
  const name=e.speaker.split(' ').pop();
  const stance=e.id.startsWith('request-')?'+0-'[i]:positions[e.id]?.[i];
  if(sponsors[name]&&stance&&stance!=='0'){
@@ -109,7 +123,7 @@ export function track(s,e,c,i,book){
   r.notes[id]={decision:c.text,topic:topics[e.id]||sponsors[name]?.[1]};
   later(id,8);
  }
- if(s.choicesMade>=3&&!s.seen.includes('jubilee')&&Math.random()<.20)later('jubilee',2);
+ if(!s.jubileeHeld&&s.choicesMade>=3&&!s.seen.includes('jubilee')&&Math.random()<.05)later('jubilee',2);
  if(s.stats.economy>=66&&!s.crises?.economy)later('boom-year',2);
  if((s.pact||s.rapport>=2)&&!s.atWar)later('honours',2);
 }
@@ -126,6 +140,6 @@ export function legacy(s,book){
  const title=!ranking.length?'A Brief Mandate':ranking[0][1]===ranking[1]?.[1]?'The Pragmatist':titles[ranking[0][0]];
  const people=Object.entries(r.people).filter(([,v])=>v).map(([k,v])=>k+(v>0?' backed you':' opposed you'));
  const pending=Object.values(r.projects).filter(id=>!s.seen.includes(id)).map(id=>r.notes[id]?.decision ? r.notes[id].topic+' — '+r.notes[id].decision : topics[id.slice(id.indexOf('-')+1)]);
- const file=pending[0]||r.awards.at(-1)||s.inherited;
+ const file=r.reviewFile||pending[0]||s.inherited||null;
  return {title,file,lines:[...r.awards.slice(-4),people.join(' · '),pending.length?'Unfinished business — '+pending.join(', '):'',file?'Passed to the next cabinet — '+file:''].filter(Boolean)};
 }

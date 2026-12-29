@@ -257,6 +257,11 @@ export function clamp(value){return Math.max(0,Math.min(100,value))}
 export function eligible(event,flags){return !event.requires||flags.includes(event.requires)}
 const arcs=[["churchSupport","church-mediation",2],["churchInquiry","church-review",2],["approved-load","furnaces",2],["approved-silo","weevils",2],["approved-night","uniforms",2],["approved-sirens","keys",2],["approved-bridge","ferry",2],["approved-badges","patrol",2],["approved-district","ballots",2],["approved-hotel","checkout",2],["austerity","workers",1],["foreignDebt","creditors",2],["wealthTax","business",2],["audit","audit",1],["armyRejected","security",1],["coal","smoke",2],["armyFunded","general-power",2],["armyAudit","general-audit",1],["borderTension","war",2],["strike","strike-escalation",1],["coverup","leak",2],["coupPlot","ultimatum",1],["warEscalation","war-cost",2],["peaceTalks","peace-deal",2],["generalEmpowered","ultimatum",2]];
 const gated=new Set(arcs.map(a=>a[1]));
+// The first policy and subsequent free draws must obey the same prerequisites.
+export function standalone(e){
+ return !e.special&&!e.privateVisit&&!e.requires&&!gated.has(e.id)&&
+  !['opening','election','succession'].includes(e.id);
+}
 export function rememberChoice(state,choice){state.pending??=[];for(const flag of choice.flags||[]){for(const [trigger,id,delay] of arcs){if(trigger===flag&&!state.pending.some(p=>p.id===id)&&!state.seen.includes(id))state.pending.push({id,due:state.choicesMade+delay});}}}
 function specialNext(s){
  const active=Object.keys(s.crises||{});
@@ -298,12 +303,13 @@ export function freshPool(pool,recent=[]){
 export function chooseNext(state){
 
  state.pending??=[];
- const due=state.pending.filter(p=>p.due<=state.choicesMade&&!(p.id==='boom-year'&&state.crises?.economy)&&!(p.id==='honours'&&state.atWar)&&(p.repeat||!state.seen.includes(p.id)));
+ state.pending=state.pending.filter(p=>!(p.id==='jubilee'&&state.jubileeHeld));
+ const due=state.pending.filter(p=>p.due<=state.choicesMade&&!(p.id==='boom-year'&&(state.crises?.economy||state.stats.economy<60))&&!(p.id==='honours'&&state.atWar)&&(p.repeat||!state.seen.includes(p.id)));
  if(due.length){const p=due[0];state.pending=state.pending.filter(x=>x.id!==p.id);return p.id==='peace-deal'&&!state.seen.includes('truce')?'truce':p.id;}
  const extra=specialNext(state);
  if(extra)return extra;
- const candidates=EVENTS.filter(e=>!e.special && !(e.id==='border'&&(state.atWar||state.seen.includes('war')||Object.keys(state.crises||{}).length>=2||state.pending.some(p=>p.id==='war'))) && !e.privateVisit&&!['opening','treasury','first-days','election','succession'].includes(e.id)&&!gated.has(e.id)&&eligible(e,state.flags));
+ const candidates=EVENTS.filter(e=>standalone(e) && !(e.id==='treasury'&&(state.crises?.economy||state.stats.economy>60)) && !(e.id==='first-days'&&(state.atWar||state.stats.military>70)) && !(e.id==='border'&&(state.atWar||state.seen.includes('war')||Object.keys(state.crises||{}).length>=2||state.pending.some(p=>p.id==='war'))));
  const unseen=candidates.filter(e=>!state.seen.includes(e.id));const pool=freshPool(unseen.length?unseen:candidates,state.recentPolicies);
- const weighted=pool.map(e=>({e,w:1+(['journalist','scandal'].includes(e.id)?7:0)+(['protests','workers'].includes(e.id)&&state.stats.stability<35?5:0)+(e.id==='budget'&&state.stats.economy<35?4:0)+(e.id==='water'&&state.stats.environment<35?4:0)+(e.id==='veterans'&&state.stats.military<35?4:0)}));
+ const weighted=pool.map(e=>({e,w:1+(e.id==='treasury'&&state.stats.economy<45?5:0)+(e.id==='first-days'&&state.stats.military<45?5:0)+(['journalist','scandal'].includes(e.id)?7:0)+(['protests','workers'].includes(e.id)&&state.stats.stability<35?5:0)+(e.id==='budget'&&state.stats.economy<35?4:0)+(e.id==='water'&&state.stats.environment<35?4:0)+(e.id==='veterans'&&state.stats.military<35?4:0)}));
  let roll=Math.random()*weighted.reduce((a,b)=>a+b.w,0);for(const x of weighted){roll-=x.w;if(roll<0)return x.e.id;}return pool[0].id;
 }

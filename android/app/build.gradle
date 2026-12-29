@@ -6,8 +6,8 @@ android {
         applicationId 'game.valdoria.mandate'
         minSdk 26
         targetSdk 36
-        versionCode 250
-        versionName '0.25.0'
+        versionCode 260
+        versionName '0.26.0'
     }
     buildTypes { debug { applicationIdSuffix '.beta' } }
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('bundled')

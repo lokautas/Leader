@@ -1,8 +1,8 @@
 import {audioSettings,narration,cue,crisisTrack,setCrisis} from './sound.js?v=0240';
-import{INITIAL_STATS,METRICS,BY_ID,freshPool,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0210';
-import {register,track,textFor,legacy} from './legacy.js?v=0190';
-import {registerCrisis,respond,priority} from './crisis.js?v=0250';
-import {registerCharter,charterNext,termLimited,charterLegacy,blockedReason} from './charter.js?v=0225';
+import{INITIAL_STATS,METRICS,BY_ID,standalone,freshPool,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0260';
+import {register,track,textFor,legacy} from './legacy.js?v=0260';
+import {registerCrisis,respond,priority} from './crisis.js?v=0260';
+import {registerCharter,charterNext,termLimited,charterLegacy,blockedReason} from './charter.js?v=0260';
 import {endings,hintFor,registerSuccession} from './succession.js?v=0230';
 registerSuccession(BY_ID);
 registerCharter(BY_ID);
@@ -31,6 +31,9 @@ function load(){try{const data=JSON.parse(localStorage.getItem(KEY));if(data&&da
 }}catch{}return fresh()}
 let hasSave=false;
 let state=load();
+// Earlier saves record the anniversary in the current term or the archive.
+state.jubileeHeld??=state.seen.includes('jubilee')||state.history.some(h=>
+ h.legacy?.lines?.some(l=>['The festival of six hundred lights','A national arts festival'].includes(l)));
 // Honor older saves that already reached a fourth term or its ballot.
 if(state.yearsWon>=2&&!state.seen.includes('article-nine')&&
    (state.yearsWon>2||state.card==='election'||state.unlimitedLegacy))state.unlimitedLegacy=true;
@@ -77,7 +80,7 @@ const tradeoffs={
  'church-mediation':{0:{economy:-5},1:{popularity:-3}}
 };
 const majorPolicy=new Set(['budget','scandal','security','general-power','general-audit','ultimatum','border','summons','pact','protest-note','trade','church-powers','opposition','audit','reserve','ballots']);
-const warPolicy=new Set(['war','war-cost','peace-deal','deadline','truce']);
+const warPolicy=new Set(['war','war-cost','peace-deal','deadline','truce','armistice']);
 const crisisPolicy=new Set(['arrivals','shelters','quay','convoy','storm','strike-escalation','protests']);
 function impact(event){
  if(warPolicy.has(event.id))return 1.30;
@@ -148,6 +151,11 @@ function developments(event,choice,index){
 
  if(choice.rapport)state.rapport=Math.max(-3,Math.min(3,(state.rapport||0)+choice.rapport));
  if(choice.pact)state.pact=true;
+ if(event.id==='war'){
+  state.pact=false;
+  state.rapport=Math.min(0,state.rapport||0);
+  state.pending=state.pending.filter(p=>p.id!=='honours');
+ }
  if(event.id==='border'){
   if(index===1)state.summoned=true;
   if(index===2)state.rapport=Math.min(3,(state.rapport||0)+1);
@@ -519,6 +527,11 @@ function renderMoment(scene){
   scene.append(art,card);
 }
 function visitText(event){
+ if(event.id==='war'&&state.pact)return '“I have the non-aggression pact here, President. They signed it too.” Ruden lays the signed copy beside the morning casualty list. '+event.body;
+ if(event.id==='boom-year'&&state.stats.economy<60)
+  return '“The export contracts we signed last spring have finally paid out. This may be the last windfall we see for a while. Where should it go?”';
+ if(event.id==='hearing'&&state.house?.hearingSource==='journalist')
+  return event.body.replace('defended an official','dismissed allegations against a contractor');
  const remembered=textFor(state,event);
  if(remembered)return remembered;
  if(event.speaker==='Adrian Volkov' && state.rapport && event.id!=='deadline'){
@@ -747,7 +760,7 @@ state.stats=report.stats;state.flags=[...new Set([...state.flags,...(choice.flag
 respond(state,event,choice,index);
 const visitNext=event.privateVisit?recordVisit(event.id,index):null;
 if(['scandal','journalist'].includes(event.id)&&index===2&&!state.seen.includes('hearing')){
-  const h=residence();h.hearing=h.turn+3;
+  const h=residence();h.hearing=h.turn+3;h.hearingSource=event.id;
 }
 if(choice.finale)state.ending=choice.finale+' · '+(2147+Math.floor(state.month/12));
 state.lastEffects=effects;state.lastResult=choice.result||'Your decision has been recorded.';state.lastEvent=event.id;state.nextOverride=(event.id.startsWith('aftermath-')&&state.inherited?'inheritance':null)||visitNext||(choice.next==='first-days'?null:(choice.next||null));state.phase='result';state.briefing=false;
@@ -799,8 +812,7 @@ function beginPresidency(){
  const previous=state.history.at(-1);
  if(previous?.ending){state.card='aftermath-'+endingId(previous.ending);return}
  if(state.inherited){state.card='inheritance';return}
- const blocked=new Set(['war','war-cost','peace-deal','opening','succession','election','church-mediation','church-review']);
- const pool=Object.values(BY_ID).filter(e=>!e.special&&!e.privateVisit&&!e.requires&&!blocked.has(e.id)&&e.id!==state.previousOpening);
+ const pool=Object.values(BY_ID).filter(e=>standalone(e)&&e.id!==state.previousOpening);
  const available=freshPool(pool,state.recentPolicies);
  const policy=available[Math.floor(Math.random()*available.length)].id;
  const visits=Object.values(BY_ID).filter(e=>e.privateVisit&&(e.owner||staff.some(([id])=>id===e.id))&&e.id!==state.previousOpening);

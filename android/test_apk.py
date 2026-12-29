@@ -27,7 +27,7 @@ with sync_playwright() as pw:
    return original.call(this);
   }""")
   p.goto('https://appassets.androidplatform.net/assets/index.html')
-  assert '0.25.0' in p.inner_text('body'),errors
+  assert '0.26.0' in p.inner_text('body'),errors
   keys=['music','effects','ambience']
   assert all(p.is_checked('#'+k) for k in keys)
   p.click('#new')
