@@ -19,9 +19,19 @@ with sync_playwright() as pw:
   p.on('pageerror',lambda e:errors.append(str(e)))
   p.route('**/*',local)
   p.add_init_script("window.MandateRewards={postMessage:s=>window.requested=s}")
+  p.add_init_script("""window.played=[];
+  document.addEventListener('playing',event=>window.played.push(event.target.src.split('/').pop()),true);
+  const original=HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play=function(){
+   this.addEventListener('playing',()=>window.played.push(this.src.split('/').pop()),{once:true});
+   return original.call(this);
+  }""")
   p.goto('https://appassets.androidplatform.net/assets/index.html')
-  assert '0.24.0' in p.inner_text('body'),errors
+  assert '0.24.1' in p.inner_text('body'),errors
+  keys=['music','effects','ambience']
+  assert all(p.is_checked('#'+k) for k in keys)
   p.click('#new')
+  p.wait_for_function("played.includes('office.mp3')")
   assert 'TAKE THE OATH' in p.inner_text('#scene'),errors
   key='valdoria-alpha-0.1-save'
   def state():return p.evaluate('k=>JSON.parse(localStorage.getItem(k))',key)
@@ -29,9 +39,11 @@ with sync_playwright() as pw:
    p.evaluate('([k,s])=>localStorage.setItem(k,JSON.stringify(s))',[key,dict(card=card,month=3,atWar=war,stats=stats,briefingsUsed=used,inauguration=False,filings={'0':True})])
    p.reload();p.click('#resume')
   seed('war',{'military':26})
+  p.wait_for_function("played.includes('bed-war.mp3')")
   p.click('.briefing');assert state()['briefingsUsed']==1
   p.locator('.options .choice').nth(1).click()
-  assert state()['card']=='save-front',state()
+  p.wait_for_function("played.includes('alarm022.mp3')")
+  assert state()['card']=='save-front' ,state()
   for status in ['closed','unavailable','earned']:
    p.click('.briefing');p.click('#modal-content button')
    assert p.evaluate("window.requested")=='briefing'
@@ -48,6 +60,14 @@ with sync_playwright() as pw:
   assert p.evaluate("document.body.scrollWidth <= innerWidth")
   p.click('#archive');assert 'Foreign Occupation' in p.inner_text('#records')
   p.evaluate('mandateBack()');p.evaluate('mandateBack()');assert p.is_visible('#home')
+  p.click('#home [data-access]')
+  for k in ['ambience','effects','music']: p.uncheck('#'+k)
+  p.click('#done');p.reload()
+  assert all(not p.is_checked('#'+k) for k in keys)
+  assert state()['ending'].startswith('Foreign occupation')
+  p.evaluate("localStorage.setItem('valdoria-access-v1',JSON.stringify({music:false,large:true}))")
+  p.reload()
+  assert not p.is_checked('#music') and p.is_checked('#effects') and p.is_checked('#ambience') and p.is_checked('#large')
   assert not errors,errors
   print(width,'PASS first launch, ad bridge (mocked), reward cancellation, retry, save, occupation, archive and back')
   p.close()

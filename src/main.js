@@ -870,6 +870,8 @@ const speechAvailable=!!window.speechSynthesis&&!!window.SpeechSynthesisUtteranc
 let prefs={};
 try{prefs=JSON.parse(localStorage.getItem(accessKey))||{}}catch{}
 delete prefs.still;
+prefs.music??=true;
+prefs.effects??=true;
 prefs.ambience??=true;
 let speaking=null;
 function stopReading(){
@@ -952,6 +954,7 @@ $('help').addEventListener('click',()=>{
  $('modal').scrollTop=0;
  $('close-modal').textContent='CONTINUE';$('close-modal').onclick=()=>{$('modal').close()};$('modal').showModal()});
 applySettings();
+audioSettings(prefs);
 showHome();
 
 
