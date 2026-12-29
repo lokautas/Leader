@@ -1,7 +1,7 @@
 // The alarm is a one-shot cue. A separate looping clip follows the crisis.
 const clips=new Map();
 let enabled=false, effects=false, ambience=false, suspended=document.hidden, reading=false;
-let current=null;
+let current=null,background=false;
 const front=new Set(['war','front-rail','front-fuel','war-cost','truce','peace-deal','save-front']);
 const displacement=new Set(['arrivals','shelters','quay','convoy']);
 export function crisisTrack(s,event){
@@ -25,7 +25,7 @@ function play(a){
  if(a.paused)a.play().catch(()=>{});
 }
 function sync(){
- const audible=!suspended&&!reading;
+ const audible=!suspended&&!background&&!reading;
  const bed=effects&&ambience&&current?'bed-'+current:null;
  for(const [key,a] of clips){
   if(key==='office')continue;
@@ -54,9 +54,10 @@ export function audioSettings(prefs){
 }
 export function narration(active){reading=active;sync()}
 export function cue(name){
- if(!effects||reading||suspended)return;
+ if(!effects||reading||suspended||background)return;
  const a=clip(name);
  a.currentTime=0;
  a.play().catch(()=>{});
 }
 document.addEventListener('visibilitychange',()=>{suspended=document.hidden;sync()});
+document.addEventListener('mandate-audio',e=>{background=!e.detail;sync()});

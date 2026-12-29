@@ -1,4 +1,4 @@
-import {audioSettings,narration,cue,crisisTrack,setCrisis} from './sound.js?v=0222';
+import {audioSettings,narration,cue,crisisTrack,setCrisis} from './sound.js?v=0240';
 import{INITIAL_STATS,METRICS,BY_ID,freshPool,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0210';
 import {register,track,textFor,legacy} from './legacy.js?v=0190';
 import {registerCrisis,respond,priority} from './crisis.js?v=0221';
@@ -553,6 +553,34 @@ function render(){
   $('scene').focus({preventScroll:true});
  }
 }
+const androidGame=globalThis.location?.origin==='https://appassets.androidplatform.net';
+function androidOffer(reveal,modal,cancel){
+ const bridge=globalThis.MandateRewards;
+ const body=$('modal-content');
+ const status=node('p','',bridge?
+  'Watch a Google test ad to reveal the immediate effects of every available choice on this card. No purchase required.':
+  'Test ads are unavailable on this device. You can still make your decision.');
+ status.setAttribute('role','status');
+ body.replaceChildren(node('div','kicker','ANDROID BETA · OPTIONAL'),node('h2','','Intelligence Briefing'),status);
+ if(bridge){
+  const watch=action('Watch test ad',()=>{
+   watch.disabled=true;cancel.disabled=true;
+   status.textContent='Loading test ad…';
+   const finish=message=>{
+    bridge.onmessage=null;cancel.disabled=false;
+    modal.oncancel=null;
+    if(message==='earned'){modal.close();reveal();return}
+    status.textContent=message==='closed'?'Ad closed. Your decision is unchanged.':'No ad available. Continue playing or try again.';
+    watch.disabled=false;cancel.focus();
+   };
+   modal.oncancel=e=>e.preventDefault();
+   bridge.onmessage=event=>finish(event.data);
+   try{bridge.postMessage('briefing')}catch{finish('unavailable')}
+  });
+  body.append(watch);
+ }
+ modal.showModal();cancel.focus();
+}
 // The browser demo never makes a network request. Only explicit completion
 // reveals the current card. A dismissed offer leaves the decision untouched.
 function offerBriefing(){
@@ -567,6 +595,7 @@ function offerBriefing(){
  const modal=$('modal'),cancel=$('close-modal');
  cancel.textContent='Return without briefing';
  cancel.onclick=()=>modal.close();
+ if(androidGame)return androidOffer(reveal,modal,cancel);
  $('modal-content').replaceChildren(node('div','kicker','OPTIONAL · REWARDED AD DEMO'),
   node('h2','','Intelligence Briefing'),
   node('p','','Complete the demo to see net changes and immediate endings. No real ad will play. You can continue without it.'),
@@ -617,7 +646,7 @@ if(state.briefing&&!reason){
 }
 });
 if(!state.briefing&&event.choices.filter(c=>!blockedReason(state,c)).length>1){
- const label=state.briefingsUsed?'INTELLIGENCE BRIEFING · OPTIONAL AD DEMO':'INTELLIGENCE BRIEFING · FREE';
+ const label=state.briefingsUsed?(androidGame?'INTELLIGENCE BRIEFING · OPTIONAL TEST AD':'INTELLIGENCE BRIEFING · OPTIONAL AD DEMO'):'INTELLIGENCE BRIEFING · FREE';
  options.append(action(label,offerBriefing,'briefing'));
 }
 scene.append(options)}
@@ -919,9 +948,22 @@ $('help').addEventListener('click',()=>{
  node('p','','Crossed swords mean war, a falling graph means recession, a radiation sign means contamination and a broken heart means scandal. A downward chevron means the crisis drains that indicator this round. Resolve it in follow-up decisions. Each indicator, including stability, gets one rescue per four-year term. A second critical drop or a sudden collapse ends the presidency immediately. Re-election renews your rescues.'),
  node('p','','Watch for strikes and riots. Severe unrest can trigger an uprising even if you are popular.'),
  node('p','','Article Nine limits presidents to three four-year terms. After two re-election wins, you can challenge it with military backing. Repeal lets you stand again. Elections continue. Policy decisions advance time by three months. Each re-election through the fourth term raises policy costs. Gains shrink slightly in terms two and three. Private visits take no time. People remember how you treat them.'),
- node('p','','Your first Intelligence Briefing each presidency is free. Later briefings use an optional ad demo. They show net changes including stability, immediate endings and coup risk. Later story events can still surprise you. Progress saves in this browser.'));
+ node('p','','Your first Intelligence Briefing each presidency is free. Later briefings use optional test ads on Android and an ad demo in the browser. They show net changes including stability, immediate endings and coup risk. Later story events can still surprise you. Progress saves in this browser.'));
  $('modal').scrollTop=0;
  $('close-modal').textContent='CONTINUE';$('close-modal').onclick=()=>{$('modal').close()};$('modal').showModal()});
 applySettings();
 showHome();
 
+
+if(androidGame){
+ window.mandateBack=()=>{
+  const dialog=document.querySelector('dialog[open]');
+  if(dialog){dialog.close();return true}
+  if(!$('app').hidden){showHome();return true}
+  return false;
+ };
+ window.mandateAudio=active=>{
+  if(!active)stopReading();
+  document.dispatchEvent(new CustomEvent('mandate-audio',{detail:active}));
+ };
+}

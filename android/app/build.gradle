@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' version '8.10.1' }
+android {
+    namespace 'game.valdoria.mandate'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'game.valdoria.mandate'
+        minSdk 26
+        targetSdk 36
+        versionCode 240
+        versionName '0.24.0'
+    }
+    buildTypes { debug { applicationIdSuffix '.beta' } }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('bundled')
+}
+tasks.register('bundleGame', Sync) {
+    from('../..') {
+        include 'index.html', 'styles.css', 'src/*.js', 'assets/**'
+    }
+    into layout.buildDirectory.dir('bundled')
+}
+tasks.named('preBuild').configure { dependsOn 'bundleGame' }
+dependencies {
+    implementation 'androidx.webkit:webkit:1.13.0'
+    implementation 'com.google.android.gms:play-services-ads:24.7.0'
+}
