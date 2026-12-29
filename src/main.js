@@ -1,4 +1,4 @@
-import {audioSettings,narration,cue} from './sound.js?v=0201';
+import {audioSettings,narration,cue,crisisTrack,setCrisis} from './sound.js?v=0222';
 import{INITIAL_STATS,METRICS,BY_ID,freshPool,chooseNext,clamp,rememberChoice,staff}from './story.js?v=0210';
 import {register,track,textFor,legacy} from './legacy.js?v=0190';
 import {registerCrisis,respond,priority} from './crisis.js?v=0221';
@@ -120,7 +120,7 @@ function warBadge(line){
  const active=!state.ending&&!state.inauguration&&fighting(event);
  line.dataset.war=active?(warRound(event)?'round':'paused'):'off';
  line.setAttribute('aria-label',active?'Military, at war. Military strength falls each policy round.':'Military');
- if(showLoss && !document.body.classList.contains('still') && line.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+ if(showLoss && line.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches){
   line.animate([{filter:'none'},{filter:'drop-shadow(0 0 5px #ff5947)',transform:'translateY(3px)'},{filter:'none'}],{duration:720});
  }
  showLoss=false;
@@ -483,6 +483,7 @@ function visitText(event){
 function render(){
  stopReading();
  renderScene();
+ setCrisis($('app').hidden?null:crisisTrack(state,BY_ID[state.card]));
  if(!$('app').hidden&&!document.querySelector('dialog[open]')){
   window.scrollTo(0,0);
   $('scene').focus({preventScroll:true});
@@ -687,6 +688,7 @@ function succeed(){
  state.crises={};state.rapport=0;state.pact=false;state.summoned=false;state.invasion=false;state.atWar=false;state.house=null;state.history.push({start:state.termStart,end:state.month,ending:state.ending,legacy:summary});state.month++;state.termStart=state.month;state.ending=null;state.coupPressure=0;state.phase='choice';state.briefing=false;state.nextOverride=null;state.stats={...INITIAL_STATS};state.inauguration=true;state.card='succession';state.seen=[];state.yearsWon=0;state.afterElection=null;save();render()}
 function reset(){state=fresh();save();render()}
 function showHome(){
+ setCrisis(null);
  stopReading();
  $('app').hidden=true;
  $('home').hidden=false;
@@ -715,10 +717,12 @@ $('new').onclick=()=>{
 };
 $('guide').onclick=()=>$('help').click();
 const accessKey='valdoria-access-v1';
-const settings=['large','contrast','still','levels','voice','music','effects'];
+const settings=['large','contrast','levels','voice','music','effects','ambience'];
 const speechAvailable=!!window.speechSynthesis&&!!window.SpeechSynthesisUtterance;
 let prefs={};
 try{prefs=JSON.parse(localStorage.getItem(accessKey))||{}}catch{}
+delete prefs.still;
+prefs.ambience??=true;
 let speaking=null;
 function stopReading(){
  if(speaking){speaking=null;window.speechSynthesis.cancel();narration(false)}
@@ -730,13 +734,14 @@ function applySettings(){
   $(key).checked=!!prefs[key];
   document.body.classList.toggle(key,!!prefs[key]);
  }
+ $('ambience').disabled=!prefs.effects;
  $('levels-text').hidden=!prefs.levels;
  $('listen').hidden=!prefs.voice||!speechAvailable;
  if(!prefs.voice)stopReading();
 }
 for(const key of settings)$(key).onchange=()=>{
  prefs[key]=$(key).checked;
- if(key==='effects'||key==='music'){
+ if(key==='effects'||key==='music'||key==='ambience'){
   audioSettings(prefs);
   if(key==='effects'&&prefs.effects)cue('decision');
  }
