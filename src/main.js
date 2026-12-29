@@ -90,6 +90,13 @@ function policyEffects(event,choice){
   const termFactor=key==="stability"?1:(value<0?cost:benefit);
   effects[key]=Math.sign(value)*Math.round(Math.abs(value)*termFactor*impact(event));
  }
+ // Once the government has broad support, fewer undecided voters remain.
+ // Keep recovery choices and the cost of unpopular decisions intact.
+ const trust=state.stats.popularity;
+ if(effects.popularity>0 && trust>50){
+  const supportFactor=Math.max(.45,1-(trust-50)*.016);
+  effects.popularity=Math.max(1,Math.round(effects.popularity*supportFactor));
+ }
  return effects;
 }
 function roundEffects(event,choice){
@@ -779,7 +786,7 @@ function indicatorGuide(){
   economy:'The strength of the economy and the treasury. Collapse can bring down your government.',
   environment:'The health of the land, air and water. Ecological collapse ends your presidency.',
   military:'The strength and loyalty of the armed forces. Collapse during war means foreign occupation. In peacetime it means a coup. An all-powerful army can also seize control during a crisis.',
-  popularity:'How much voters trust you. You need 49% to win each four-year election. If trust collapses, your coalition can remove you sooner.'
+  popularity:'How much voters trust you. As support grows, each new promise wins over fewer voters. You need 49% to win each four-year election. If trust collapses, your coalition can remove you sooner.'
  };
  return Object.entries(METRICS).map(([key,label])=>{
   const row=node('div','guide-row');
