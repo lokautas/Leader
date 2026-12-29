@@ -666,7 +666,7 @@ if(voteDue&&deferred!=='summons'){
   state.card=deferred||state.afterElection||chooseNext(state);
   state.afterElection=null;
 }
-if(policy&&!BY_ID[state.card].urgent&&!['election','summons'].includes(state.card)&&!dispatches[state.card]&&!BY_ID[state.card].review&&!warPolicy.has(state.card))scheduleVisit();
+if(policy&&!BY_ID[state.card].privateVisit&&!BY_ID[state.card].urgent&&!['election','summons'].includes(state.card)&&!dispatches[state.card]&&!BY_ID[state.card].review&&!warPolicy.has(state.card))scheduleVisit();
 save();render()}
 function beginPresidency(){
  state.response=null;state.deferredCard=null;state.flags=[];state.pending=[];state.choicesMade=0;state.seen=[];state.nextOverride=null;state.afterElection=null;state.house=null;
