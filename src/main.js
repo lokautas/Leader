@@ -495,7 +495,7 @@ function runSummary(){
  const months=state.month-state.termStart;
  const briefings=state.briefingsUsed||0;
  return [
-  'The Long Mandate · Alpha 0.27.0 · Presidency '+(state.history.length+1),
+  'The Long Mandate · Alpha 0.28.0 · Presidency '+(state.history.length+1),
   scenes[endingId(state.ending)][0]+' · '+Math.floor(months/12)+'y '+months%12+'m in office',
   'Re-elections won · '+state.yearsWon,
   (log.partial?'Decisions since update':'Decisions')+' · '+log.count,
