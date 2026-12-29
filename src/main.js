@@ -3,6 +3,8 @@ import{INITIAL_STATS,METRICS,BY_ID,freshPool,chooseNext,clamp,rememberChoice,sta
 import {register,track,textFor,legacy} from './legacy.js?v=0190';
 import {registerCrisis,respond,priority} from './crisis.js?v=0221';
 import {registerCharter,charterNext,termLimited,charterLegacy,blockedReason} from './charter.js?v=0225';
+import {endings,hintFor,registerSuccession} from './succession.js?v=0230';
+registerSuccession(BY_ID);
 registerCharter(BY_ID);
 register(BY_ID);
 registerCrisis(BY_ID);
@@ -10,6 +12,7 @@ function presidentialLegacy(){
  const entry=legacy(state,BY_ID);
  const note=charterLegacy(state);
  if(note)entry.lines.unshift(note);
+ if(state.firstOrder)entry.lines.unshift('First order — '+state.firstOrder);
  return entry;
 }
 function appendLegacy(container,entry){
@@ -322,11 +325,15 @@ function archive(index='endings'){
    box.append(row);
   }
  }else{
-  box.append(node('h3','',found.size+' / 11 endings discovered'));
-  for(const id of [1,2,3,4,5,6,8,9,10,11,12]){
+  box.append(node('h3','',found.size+' / '+endings.length+' endings discovered'));
+  for(const id of endings){
    const count=completed.filter(e=>endingId(e)===id).length;
-   const row=node('div','archive-item');
-   row.append(node('span','',count?scenes[id][0]:'Undiscovered'),node('small','',count?'× '+count:'LOCKED'));
+   const row=node('details','archive-ending');
+   const summary=node('summary','archive-item');
+   summary.append(node('span','',count?scenes[id][0]:'Sealed record '+String(id).padStart(2,'0')),
+    node('small','',count?'× '+count+' · REVIEW':'REVEAL HINT'));
+   row.append(summary,node('p','',count?scenes[id][1]:hintFor(id)));
+   if(count)row.append(node('p','','Next presidency — '+BY_ID['aftermath-'+id].title));
    box.append(row);
   }
   box.append(node('h3','',state.verdict?'The Nineteenth Chair':'Classified transmission'),
@@ -467,6 +474,11 @@ function renderMoment(scene){
   const year=2147+Math.floor(state.month/12);
   card.append(node('div','kicker',year+' · '+(end?'END OF PRESIDENCY':'INAUGURATION DAY')),
     node('h2','',title),node('p','',body));
+  if(end){
+   const known=state.history.some(h=>endingId(h.ending)===id);
+   card.append(node('div','kicker',known?'ARCHIVED':'NEW ENDING DISCOVERED'),
+     node('p','','Next presidency — '+BY_ID['aftermath-'+id].title));
+  }
   if(end)card.append(node('div','duration','TIME IN OFFICE · '+duration.join(', ')));
   if(end){
     const reason=lossExplanation();
@@ -507,6 +519,26 @@ function render(){
   $('scene').focus({preventScroll:true});
  }
 }
+// The browser demo never makes a network request. Only explicit completion
+// reveals the current card. A dismissed offer leaves the decision untouched.
+function offerBriefing(){
+ const current=state, card=state.card;
+ const reveal=()=>{
+  if(current!==state||state.card!==card||state.ending||state.briefing)return;
+  state.briefingsUsed=(state.briefingsUsed||0)+1;
+  state.briefing=true;save();render();
+ };
+ if(!state.briefingsUsed){reveal();return}
+ stopReading();
+ const modal=$('modal'),cancel=$('close-modal');
+ cancel.textContent='Return without briefing';
+ cancel.onclick=()=>modal.close();
+ $('modal-content').replaceChildren(node('div','kicker','OPTIONAL · REWARDED AD DEMO'),
+  node('h2','','Intelligence Briefing'),
+  node('p','','Complete the demo to reveal the effects of this decision. No real ad will play. You can continue without it.'),
+  action('Complete demo and reveal effects',()=>{modal.close();reveal()}));
+ modal.showModal();cancel.focus();
+}
 function renderScene(){if(state.card==='drive-12'&&!state.house?.car)save();renderStats();const event=BY_ID[state.card];$('term').textContent=String(2147+Math.floor(state.month/12));$('date').textContent=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'][state.month%12]+' · '+(2147+Math.floor(state.month/12));$('tenure').textContent='IN OFFICE · '+(state.month-state.termStart)+' MONTHS';
 const scene=$('scene');scene.replaceChildren();
 if(state.transmission)return renderTransmission(scene);
@@ -534,7 +566,21 @@ if(reason){
  b.disabled=true;
  b.append(node('small','', ' · '+reason));
 }else b.addEventListener('click',()=>makeChoice(index));
-options.append(b);if(state.briefing){const p=node('div','effects');p.innerHTML=effectsString(roundEffects(event,choice));options.append(p)}});if(!state.briefing&&event.choices.length>1){const briefing=node('button','briefing','◈ INTELLIGENCE BRIEFING · REVEAL IMPACTS (AD DEMO)');briefing.addEventListener('click',()=>{state.briefing=true;save();render()});options.append(briefing)}scene.append(options)}
+options.append(b);
+if(state.briefing&&!reason){
+ const p=node('div','effects');
+ const effects=roundEffects(event,choice);
+ for(const key of Object.keys(effects)){
+  if(key in state.stats)effects[key]=clamp(state.stats[key]+effects[key])-state.stats[key];
+ }
+ p.innerHTML=effectsString(effects);options.append(p);
+}
+});
+if(!state.briefing&&event.choices.filter(c=>!blockedReason(state,c)).length>1){
+ const label=state.briefingsUsed?'INTELLIGENCE BRIEFING · OPTIONAL AD DEMO':'INTELLIGENCE BRIEFING · FREE';
+ options.append(action(label,offerBriefing,'briefing'));
+}
+scene.append(options)}
 function checkPowerImbalance(s,random=Math.random){const a=s.stats;const weak=[a.economy,a.environment,a.stability,a.popularity].filter(v=>v<=25).length;if(a.military<100||!weak){s.coupPressure=0;return false} s.coupPressure=(s.coupPressure||0)+1;const risk=Math.min(.85,.12*weak+.10*(s.coupPressure-1));if(random()<risk)return true;if(s.coupPressure===1){s.nextOverride='ultimatum'}return false}
 // Interrupt an already selected policy card without consuming its turn or re-rolling it.
 function residence(){
@@ -631,6 +677,7 @@ function makeChoice(index){
  }
 }
 function resolveChoice(index){const event=BY_ID[state.card],choice=event.choices[index];if(!choice||blockedReason(state,choice))return;
+if(event.id.startsWith('aftermath-'))state.firstOrder=choice.text;
 if(choice.flags?.includes('limit-delay'))state.charterReturn=state.month+12;
 if(policyRound(event)&&!event.special&&!event.requires){
  state.recentPolicies=[...(state.recentPolicies||[]),event.id].slice(-8);
@@ -651,7 +698,7 @@ if(['scandal','journalist'].includes(event.id)&&index===2&&!state.seen.includes(
   const h=residence();h.hearing=h.turn+3;
 }
 if(choice.finale)state.ending=choice.finale+' · '+(2147+Math.floor(state.month/12));
-state.lastEffects=effects;state.lastResult=choice.result||'Your decision has been recorded.';state.lastEvent=event.id;state.nextOverride=visitNext||(choice.next==='first-days'?null:(choice.next||null));state.phase='result';state.briefing=false;
+state.lastEffects=effects;state.lastResult=choice.result||'Your decision has been recorded.';state.lastEvent=event.id;state.nextOverride=(event.id.startsWith('aftermath-')&&state.inherited?'inheritance':null)||visitNext||(choice.next==='first-days'?null:(choice.next||null));state.phase='result';state.briefing=false;
 if(choice.election){state.electionsHeld=[...new Set([...(state.electionsHeld||[]),state.month])];if(state.stats.popularity<49){state.ending='You lost the general election after '+(state.month-state.termStart)+' months in office. The voters chose a different future.'}else{state.yearsWon++;state.lastResult='You win another mandate. The country has chosen to trust you again.';state.stats.popularity=clamp(state.stats.popularity-8)}}
 if(!state.ending&&!choice.election){if((showLoss||state.atWar)&&state.stats.military<=5){
  state.ending='Foreign occupation by Veyra after '+(state.month-state.termStart)+' months in office.';
@@ -698,7 +745,10 @@ if(policy&&!BY_ID[state.card].privateVisit&&!BY_ID[state.card].urgent&&!['electi
 save();render()}
 function beginPresidency(){
  state.response=null;state.deferredCard=null;state.flags=[];state.pending=[];state.choicesMade=0;state.seen=[];state.nextOverride=null;state.afterElection=null;state.house=null;
- if(state.inherited){state.card="inheritance";return}
+ state.briefingsUsed=0;
+ const previous=state.history.at(-1);
+ if(previous?.ending){state.card='aftermath-'+endingId(previous.ending);return}
+ if(state.inherited){state.card='inheritance';return}
  const blocked=new Set(['war','war-cost','peace-deal','opening','succession','election','church-mediation','church-review']);
  const pool=Object.values(BY_ID).filter(e=>!e.special&&!e.privateVisit&&!e.requires&&!blocked.has(e.id)&&e.id!==state.previousOpening);
  const available=freshPool(pool,state.recentPolicies);
@@ -711,7 +761,7 @@ function beginPresidency(){
 function succeed(){
  const summary=presidentialLegacy();
  state.inherited=summary.file||null;
- state.record=null;state.lossRecord=null;state.flags=[];state.unlimitedLegacy=false;state.charterReturn=null;
+ state.record=null;state.firstOrder=null;state.lossRecord=null;state.flags=[];state.unlimitedLegacy=false;state.charterReturn=null;
  state.crises={};state.rapport=0;state.pact=false;state.summoned=false;state.invasion=false;state.atWar=false;state.house=null;state.history.push({start:state.termStart,end:state.month,ending:state.ending,legacy:summary});state.month++;state.termStart=state.month;state.ending=null;state.coupPressure=0;state.phase='choice';state.briefing=false;state.nextOverride=null;state.stats={...INITIAL_STATS};state.inauguration=true;state.card='succession';state.seen=[];state.yearsWon=0;state.afterElection=null;save();render()}
 function reset(){state=fresh();save();render()}
 function showHome(){
@@ -823,11 +873,11 @@ $('help').addEventListener('click',()=>{
  $('modal-content').replaceChildren(node('h2','','How to Play'),
  node('p','','Stay in office as long as you can. A fuller icon means a higher level. Red warns you that a level is low.'),
  ...indicatorGuide(),
- node('p','','After each of the first ten oaths, you decide what goes into the National Archive. Preserve all ten originals and complete ten presidencies to hear a secret transmission. Unopened files return during later presidencies. You can also review them at any time under Archive → Clues without restarting.'),
+ node('p','','Each ending shapes the next president’s first decision. Open a sealed ending in the Archive for a hint. After each of the first ten oaths, you decide what goes into the National Archive. Preserve all ten originals and complete ten presidencies to hear a secret transmission. Unopened files return during later presidencies. You can also review them at any time under Archive → Clues without restarting.'),
  node('p','','Crossed swords mean war, a falling graph means recession, a radiation sign means contamination and a broken heart means scandal. A downward chevron means the crisis drains that indicator this round. Resolve it in follow-up decisions. A critical indicator triggers a last chance to recover. A sudden collapse ends your presidency immediately.'),
  node('p','','Watch for strikes and riots. Severe unrest can trigger an uprising even if you are popular.'),
  node('p','','Article Nine limits presidents to three four-year terms. After two re-election wins, you can challenge it with military backing. Repeal lets you stand again. Elections continue. Policy decisions advance time by three months. Each re-election through the fourth term raises policy costs. Gains shrink slightly in terms two and three. Private visits take no time. People remember how you treat them.'),
- node('p','','Intelligence Briefing previews immediate effects on the four indicators. The ad is simulated. Progress saves in this browser.'));
+ node('p','','Your first Intelligence Briefing each presidency is free. Later briefings use an optional ad demo. They show immediate effects on the four indicators before you decide. Progress saves in this browser.'));
  $('modal').scrollTop=0;
  $('close-modal').textContent='CONTINUE';$('close-modal').onclick=()=>{$('modal').close()};$('modal').showModal()});
 applySettings();
